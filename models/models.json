@@ -1,4 +1,14 @@
 {
+  "sargis": {
+    "file": "sargis.glb",
+    "height": 1.55,
+    "rotY": 0,
+    "anims": {
+      "idle": "Idle",
+      "walk": "Walking",
+      "talk": "Talking"
+    }
+  },
   "armen": {
     "file": "armen.glb",
     "height": 1.55,
@@ -11,6 +21,26 @@
   },
   "vardan": {
     "file": "vardan.glb",
+    "height": 1.55,
+    "rotY": 0,
+    "anims": {
+      "idle": "Idle",
+      "walk": "Walking",
+      "talk": "Talking"
+    }
+  },
+  "mariam": {
+    "file": "mariam.glb",
+    "height": 1.55,
+    "rotY": 0,
+    "anims": {
+      "idle": "Idle",
+      "walk": "Walking",
+      "talk": "Talking"
+    }
+  },
+  "nare": {
+    "file": "nare.glb",
     "height": 1.55,
     "rotY": 0,
     "anims": {
