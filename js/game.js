@@ -1,10 +1,10 @@
 // Game logic: levels, dialogs, inventory, input, multiplayer flow.
 // Drawing is done by render3d.js.
-import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,AMBSP,NPC,TRI,TPOS,INJ,IPOS} from './data.js';
+import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,STAFFL,AMBSP,NPC,TRI,TPOS,INJ,IPOS} from './data.js';
 import {iconURL} from './icons.js';
 import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
-import {loadModels} from './models.js';
+import {loadModels,modelKeys} from './models.js';
 
 const $=id=>document.getElementById(id);
 // ---------- map collision ----------
@@ -71,6 +71,9 @@ function sigPuzzle(cb){
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
 
 // ---------- level content ----------
+// the player sits in the doctor's chair while seeing the patient, and stands up when the dialogs end
+function sitDoc(di){const x0=DOCS[di].x0;me.seat={x:x0+1.5,y:22.55,di};me.path=null;me.goal=null;me.dir=1}
+function standUp(){const x0=DOCS[me.seat.di].x0;me.seat=null;me.x=x0+2.5;me.y=22.95}
 function consult(c,onOk){
   const seen=[],ord=c.dx.map((_,i)=>i).sort(()=>Math.random()-.5);
   const show=()=>{let txt=c.pt+'\n«'+c.cc+'»';seen.forEach(i=>txt+='\n• '+c.inv[i][0]+'՝ '+c.inv[i][1]);
@@ -79,12 +82,20 @@ function consult(c,onOk){
   show();
 }
 let AMB=[];
-function ambInit(){AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:10.5,y:11.7,look:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},path:null,wait:i*2.2+.5,line:AMBL[i]}))}
+// background people: visitors (simple figures, or 3D models with "role":"visitor")
+// and hospital staff (3D models with "role":"staff" in models/models.json)
+function ambInit(){
+  const vm=modelKeys('visitor'),sm=modelKeys('staff');
+  AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:10.5,y:11.7,name:'Այցելու',lines:AMBL,
+    look:vm.length?{model:vm[i%vm.length]}:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},
+    path:null,wait:i*2.2+.5,line:AMBL[i]}));
+  sm.forEach((k,i)=>AMB.push({id:'staff'+i,x:[13.5,4.5,22.5,12.5][i%4],y:[2.7,20.3,20.3,15.5][i%4],name:'Աշխատակից',lines:STAFFL,look:{model:k},path:null,wait:i*1.5+.3,line:STAFFL[i%STAFFL.length]}));
+}
 function ambStep(dt){AMB.forEach(a=>{
   if(a.wait>0){a.wait-=dt;return}
   if(!a.path){const sp=AMBSP[Math.floor(Math.random()*AMBSP.length)];a.path=findPathFrom(a.x,a.y,sp[0],sp[1]);if(!a.path||!a.path.length){a.path=null;a.wait=1;return}}
   const [px,py]=a.path[0],dx=px-a.x,dy=py-a.y,d=Math.hypot(dx,dy),s=1.5*dt;
-  if(d<s){a.x=px;a.y=py;a.path.shift();if(!a.path.length){a.path=null;a.wait=2+Math.random()*5;a.line=AMBL[Math.floor(Math.random()*AMBL.length)]}}else{a.x+=dx/d*s;a.y+=dy/d*s}
+  if(d<s){a.x=px;a.y=py;a.path.shift();if(!a.path.length){a.path=null;a.wait=2+Math.random()*5;a.line=a.lines[Math.floor(Math.random()*a.lines.length)]}}else{a.x+=dx/d*s;a.y+=dy/d*s}
 })}
 function goal(){
   const f=S.f;switch(S.lvl){
@@ -236,16 +247,18 @@ function ents(){
   DOCS.forEach((d,di)=>{
     const duty=cs&&cs.doc===di&&!f.cons;
     const go=()=>{if(!duty)return say(d.n+', '+d.role.toLowerCase(),cs&&cs.doc===di?'Շնորհակալ եմ օգնության համար, գործընկեր։':['Այսօր իմ հերթապահությունը չէ։','Ընդունելությունս ավարտվել է, իսկ հերթապահ կաբինետի վրա կանաչ լույս է վառվում։','Հերթապահ բժշկի դռան վերևում կանաչ լամպ կա։'][di%3]);
-      ask(d.n+', '+d.role.toLowerCase(),'Հիվանդը սպասում է, իսկ ես պետք է շտապ գնամ վիրահատարան։ Կնստե՞ս իմ տեղը և կընդունես նրան։ '+(GATE[l]?'Եթե ճիշտ ախտորոշես, քեզ մի բանալի կտամ։':'Եթե ճիշտ ախտորոշես, ժամանակ կշահես։'),['Նստել բժշկի տեղը','Ոչ հիմա'],k=>{if(k===0)consult(cs,()=>{if(GATE[l]){patch({f:{cons:1},add:['Բանալի']});toast('Ստացար բանալին')}else{patch({f:{cons:1},dt:30});toast('+30 վայրկյան')}})})};
-    const dk=d.x0===22?22:d.x0+1;
-    npc('doc'+di,dk+3.3,22.8,d.look,d.n,'Խոսել',go);
-    st('chair'+di,dk+1,23.2,'Բժշկի աթոռ','Նստել',go);
-    if(duty)npc('cpat'+di,dk+1.2,24.6,{c:NPC.pat[(di+l)%4],h:['#2a1b12','#5b3a22','#8a8a8a','#1c1512'][di]},cs.pt.split(',')[0],'Խոսել',()=>say(cs.pt,'«'+cs.cc+'»'));
+      ask(d.n+', '+d.role.toLowerCase(),'Հիվանդը սպասում է, իսկ ես պետք է շտապ գնամ վիրահատարան։ Կնստե՞ս իմ տեղը և կընդունես նրան։ '+(GATE[l]?'Եթե ճիշտ ախտորոշես, քեզ մի բանալի կտամ։':'Եթե ճիշտ ախտորոշես, ժամանակ կշահես։'),['Նստել բժշկի տեղը','Ոչ հիմա'],k=>{if(k===0){sitDoc(di);consult(cs,()=>{if(GATE[l]){patch({f:{cons:1},add:['Բանալի']});toast('Ստացար բանալին')}else{patch({f:{cons:1},dt:30});toast('+30 վայրկյան')}})}})};
+    const away=me.seat&&me.seat.di===di;   // the player took this doctor's chair
+    npc('doc'+di,d.x0+(away?2.5:1.5),away?22.35:22.55,away?d.look:{...d.look,sit:1},d.n,'Խոսել',go);
+    st('chair'+di,d.x0+1.6,23.55,'Բժշկի գրասեղան','Նստել',go);
+    if(duty)npc('cpat'+di,d.x0+1.5,24.45,{c:NPC.pat[(di+l)%4],h:['#2a1b12','#5b3a22','#8a8a8a','#1c1512'][di],sit:1,face:'n'},cs.pt.split(',')[0],'Խոսել',()=>say(cs.pt,'«'+cs.cc+'»'));
   });
   const DS={'3':[8.4,3.7,7,3],'4':[8.4,8.7,7,8],'7':[17.4,15.7,18,15],'2':[19.4,8.7,20,8]}[GATE[l]];
   if(DS&&!f.key)E.push({id:'gate',x:DS[0],y:DS[1],hx:DS[2]+.5,hy:DS[3]+.3,ty:'st',name:'Կողպված դուռ',verb:'Բացել',act:()=>{if(has('Բանալի')){patch({f:{key:1},rem:['Բանալի']});toast('Դուռը բացվեց')}else say('Կողպված դուռ','Կողպված է։ Ասում են՝ բանալին այսօրվա հերթապահ բժշկի մոտ է։')}});
   flav('entr',10.5,11.6,'Մուտք','Հիվանդանոցի մուտքը։ Դրսում անձրև է գալիս, իսկ հիվանդները գալիս ու գնում են։');
-  AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,'Այցելու','Խոսել',()=>say('Այցելու','«'+a.line+'»')));
+  npc('wait1',16.5,6.55,{c:'#e8c39e',h:'#3a2416',long:1,sit:1},'Այցելու','Խոսել',()=>say('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»'));
+  npc('rest1',2.5,13.6,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1},'Լիլիթ','Խոսել',()=>say('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3]));
+  AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,a.name,'Խոսել',()=>say(a.name,'«'+a.line+'»')));
   // lab analyzer
   st('ana',3,7.15,'Անալիզատոր','Անալիզ անել',()=>{
     if(l===3){if(!f.ex)return say('Անալիզատոր','Նմուշ չկա։ Նախ զննիր հիվանդին։');if(!f.lab&&!has('Տիգրանի նմուշ'))return say('Անալիզատոր','Քո պայուսակում նմուշ չկա։ Ո՞ւմ մոտ է այն։');if(f.lab)return say('Արդյունք','Գլյուկոզ՝ 28 մմոլ/լ (նորմա՝ 3,9–5,5)։ Կետոններ մեզում՝ +++։');
@@ -283,12 +296,15 @@ function pickAt(wx,wy){let best=null,bd=9;ents().forEach(e=>{const cx=e.hx??e.x,
 const findPath=(tx,ty)=>findPathFrom(me.x,me.y,tx,ty);
 function findPathFrom(fx,fy,tx,ty){
   const ok=(x,y)=>!solidAt(x,y),sx=Math.floor(fx),sy=Math.floor(fy-.1);let gx=Math.floor(tx),gy=Math.floor(ty);
-  if(!ok(gx,gy)){let best=null,bd=99;for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2]]){const x=gx+dx,y=gy+dy;if(ok(x,y)){const d=Math.hypot(x+.5-fx,y+.5-fy);if(d<bd){bd=d;best=[x,y]}}}if(!best)return null;gx=best[0];gy=best[1]}
+  if(!ok(gx,gy)){let best=null,bd=1e9;for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2]]){const x=gx+dx,y=gy+dy;if(ok(x,y)){const d=Math.hypot(x+.5-tx,y+.5-ty)*10+Math.hypot(x+.5-fx,y+.5-fy)*.01;if(d<bd){bd=d;best=[x,y]}}}if(!best)return null;gx=best[0];gy=best[1]}
   const key=(x,y)=>x+','+y,prev=new Map([[key(sx,sy),null]]),q=[[sx,sy]];
   while(q.length){const [x,y]=q.shift();if(x===gx&&y===gy)break;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(!prev.has(k)&&ok(nx,ny)){prev.set(k,[x,y]);q.push([nx,ny])}}}
   if(!prev.has(key(gx,gy)))return null;
   const path=[];let c=[gx,gy];while(c){path.unshift(c);c=prev.get(key(c[0],c[1]))}
-  return path.slice(1).map(([x,y])=>[x+.5,y+.7]);
+  const pts=path.slice(1).map(([x,y])=>[x+.5,y+.7]);
+  // stop on the side of the last tile nearest the target, so the player ends up within reach
+  if(pts.length){const cl=(v,a,b)=>Math.max(a,Math.min(b,v));pts[pts.length-1]=[cl(tx,gx+.3,gx+.7),cl(ty,gy+.32,gy+.95)]}
+  return pts;
 }
 function tapWorld(wx,wy,eid){
   if(!inGame||dlgOpen||S.done||S.fail)return;$('hint').hidden=true;
@@ -364,9 +380,10 @@ function loop(now){
       else if(me.path&&me.path.length){const [px,py]=me.path[0],dx=px-me.x,dy=py-me.y,d=Math.hypot(dx,dy);
         if(d<.12){me.path.shift();if(!me.path.length)me.path=null}else{vx=dx/d;vy=dy/d}}
     }
+    if(me.seat){if(!dlgOpen)standUp();else{me.x=me.seat.x;me.y=me.seat.y;vx=vy=0}}
     const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
     me.mv=l>.15;
-    solidF=new Set();furn(S).forEach(o=>{for(let i=0;i<o.w;i++)solidF.add((o.x+i)+','+o.y)});
+    solidF=new Set();furn(S).forEach(o=>{for(let i=0;i<o.w;i++)for(let j=0;j<(o.d||1);j++)solidF.add((o.x+i)+','+(o.y+j))});
     if(me.mv){const sp=3.4*dt,ox=me.x,oy=me.y;
       const nx=me.x+vx*sp;if(!blocked(nx,me.y))me.x=nx;const ny=me.y+vy*sp;if(!blocked(me.x,ny))me.y=ny;
       if(me.path&&Math.hypot(me.x-ox,me.y-oy)<sp*.2){me.stuck=(me.stuck||0)+dt;if(me.stuck>.6){me.path=null;me.stuck=0}}else me.stuck=0;
@@ -378,7 +395,7 @@ function loop(now){
     if(me.goal&&!dlgOpen){const g=E.find(e=>e.id===me.goal);if(!g){me.goal=null}else if(reach(g)){me.path=null;me.goal=null;if(!S.done&&!S.fail)g.act()}else if(!me.path){me.goal=null;toast('Այնտեղ չես կարող հասնել')}}
     const cs=CASES[S.lvl],many=Object.keys(P).length>1;
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
-      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen})),
+      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit})),
       darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>p.x>20.5&&p.y<5&&S.items.some(i=>i.h===id&&i.n==='Լապտեր')),
       dutyLampX:cs&&!S.f.cons?DOCS[cs.doc].dx:null},dt);
     if(tapFx&&performance.now()-tapFx.t>450)tapFx=null;
@@ -386,8 +403,8 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-setInterval(()=>{if(!net||(mode==='client'&&!inGame))return;const p={c:me.c,x:+me.x.toFixed(2),y:+me.y.toFixed(2),dir:me.dir,mv:me.mv};
-  if(mode==='client')net.send({k:'me',p});else{const out={};Object.entries(P).forEach(([id,q])=>out[id]={c:q.c,x:q===me?p.x:q.tx??q.x,y:q===me?p.y:q.ty??q.y,dir:q.dir,mv:q.mv});net.bcast({k:'pl',P:out})}},100);
+setInterval(()=>{if(!net||(mode==='client'&&!inGame))return;const p={c:me.c,x:+me.x.toFixed(2),y:+me.y.toFixed(2),dir:me.dir,mv:me.mv,sit:!!me.seat};
+  if(mode==='client')net.send({k:'me',p});else{const out={};Object.entries(P).forEach(([id,q])=>out[id]={c:q.c,x:q===me?p.x:q.tx??q.x,y:q===me?p.y:q.ty??q.y,dir:q.dir,mv:q.mv,sit:q===me?p.sit:q.sit});net.bcast({k:'pl',P:out})}},100);
 
 // ---------- network ----------
 let room='';
@@ -407,7 +424,7 @@ function openNet(isHost,code){
 function lobbyList(){const L=$('plist');L.innerHTML='';Object.entries(P).forEach(([id,p])=>{const li=document.createElement('li');li.textContent=CH[p.c].n+(id===myId?' (դու)':'')+(id==='host'?' · սենյակի տեր':'');L.appendChild(li)})}
 function hostMsg(d,from){
   if(d.k==='join'){P[from]=P[from]||{c:0,x:13,y:9,dir:1,mv:false,tx:13,ty:9};if(started)net.bcast({k:'start',S});lobbyList()}
-  if(d.k==='me'){const q=P[from]||(P[from]={x:d.p.x,y:d.p.y});q.c=d.p.c;q.tx=d.p.x;q.ty=d.p.y;q.dir=d.p.dir;q.mv=d.p.mv;if(!inGame)lobbyList()}
+  if(d.k==='me'){const q=P[from]||(P[from]={x:d.p.x,y:d.p.y});q.c=d.p.c;q.tx=d.p.x;q.ty=d.p.y;q.dir=d.p.dir;q.mv=d.p.mv;q.sit=d.p.sit;if(!inGame)lobbyList()}
   if(d.k==='patch'){apply(d.p);net.bcast({k:'state',S});afterState()}
   if(d.k==='leave'){const q=P[from];S.items.forEach(i=>{if(i.h===from){i.h=null;i.x=q?q.x:13;i.y=q?q.y:9}});net.bcast({k:'state',S});delete P[from];lobbyList();if(inGame)toast('Խաղացողը դուրս եկավ')}
 }
@@ -415,7 +432,7 @@ function clientMsg(d){
   if(d.k==='start'){S=d.S;if(inGame)afterState();else enterGame()}
   if(d.k==='state'){S=d.S;afterState()}
   if(d.k==='pl'){Object.keys(P).forEach(id=>{if(id!==myId&&!d.P[id])delete P[id]});
-    Object.entries(d.P).forEach(([id,q])=>{if(id===myId)return;const p=P[id]||(P[id]={x:q.x,y:q.y});p.c=q.c;p.tx=q.x;p.ty=q.y;p.dir=q.dir;p.mv=q.mv});if(!inGame)lobbyList()}
+    Object.entries(d.P).forEach(([id,q])=>{if(id===myId)return;const p=P[id]||(P[id]={x:q.x,y:q.y});p.c=q.c;p.tx=q.x;p.ty=q.y;p.dir=q.dir;p.mv=q.mv;p.sit=q.sit});if(!inGame)lobbyList()}
 }
 // clients announce their character while in the lobby too
 setInterval(()=>{if(net&&mode==='client'&&!inGame)net.send({k:'me',p:{c:me.c,x:me.x,y:me.y,dir:1,mv:false}})},500);

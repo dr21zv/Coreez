@@ -17,7 +17,8 @@ const srv = http.createServer((q, r) => {
   await pg.waitForFunction('window.ready');
   const files = fs.readdirSync(dir), png = files.find(f => /\.png$/i.test(f));
   const anims = {};
-  for (const [n, s] of [['Idle', 'idle'], ['Walking', 'walk'], ['Talking', 'talk']]) if (files.includes(`${id}_${s}.fbx`)) anims[n] = `/in/${id}_${s}.fbx`;
+  for (const [n, s] of [['Idle', 'idle'], ['Walking', 'walk'], ['Talking', 'talk'], ['Sitting', 'sit']]) if (files.includes(`${id}_${s}.fbx`)) anims[n] = `/in/${id}_${s}.fbx`;
+  if (!anims.Idle) anims.Idle = Object.values(anims)[0];
   const res = await pg.evaluate(f => window.convert(f), {base: anims.Idle, anims, texture: png ? '/in/' + png : null, maxTex: 2048});
   fs.writeFileSync(path.join(root, 'models', id + '.glb'), Buffer.from(res.bytes));
   console.log(JSON.stringify(res.info), (res.bytes.length / 1e6).toFixed(2) + ' MB');

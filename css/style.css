@@ -39,7 +39,7 @@ button:disabled{opacity:.45;cursor:default}
 #toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);max-width:88vw;background:var(--esp);color:#fff3e2;padding:10px 16px;border-radius:12px;font-weight:600;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
 .sheet{position:absolute;inset:auto 0 0 0;display:flex;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-.sheet .box{width:min(640px,100%);background:var(--par);border:3px solid var(--esp);border-radius:18px;padding:16px 18px;max-height:80vh;overflow:auto;box-shadow:0 6px 0 #0005}
+.sheet .box{width:min(760px,100%);background:var(--par);border:3px solid var(--esp);border-radius:18px;padding:16px 18px;max-height:58vh;overflow:auto;box-shadow:0 6px 0 #0005}
 #dWho{font:700 20px/1.2 "Noto Serif Armenian",serif;display:block}
 #dTxt{margin:8px 0 12px;white-space:pre-line}
 #dOpts,#dX{display:grid;gap:8px}
@@ -86,3 +86,4 @@ button:disabled{opacity:.45;cursor:default}
 #zoom button{width:44px;padding:0;font:800 22px system-ui;background:#f3e8d6f0}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#2a2019;color:#f3e8d6;font:600 16px "Noto Sans Armenian",sans-serif;z-index:5}
 #loading[hidden]{display:none}
+@media(min-width:620px){#dOpts{grid-template-columns:repeat(2,minmax(0,1fr))}#dOpts button:only-child{grid-column:1/-1}}

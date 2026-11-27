@@ -5,7 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const loaded = {};          // key -> {scene, clips, cfg}
-const DEFAULT_ANIMS = {idle: /idle|stand/i, walk: /walk/i, talk: /talk/i, run: /run/i};
+const DEFAULT_ANIMS = {idle: /idle|stand/i, walk: /walk/i, talk: /talk/i, run: /run/i, sit: /sit/i};
+const SEAT_H = .5;   // chair seat height in the game world
 
 export async function loadModels(onProgress) {
   let manifest = {};
@@ -47,6 +48,9 @@ function lockRoot(scene, clips) {
   }
 }
 
+// keys of loaded models with a given "role" in models.json (e.g. "staff", "visitor")
+export const modelKeys = role => Object.keys(loaded).filter(k => loaded[k].cfg.role === role);
+
 export const hasModel = key => !!loaded[key];
 
 function findClip(clips, cfg, name) {
@@ -75,20 +79,45 @@ export function makeModel(key) {
   obj.add(inner);
   const mixer = new THREE.AnimationMixer(inner);
   const actions = {};
-  for (const n of ['idle', 'walk', 'talk', 'run']) {
+  for (const n of ['idle', 'walk', 'talk', 'run', 'sit']) {
     const c = findClip(m.clips, cfg, n);
     // a clip of one frame is just a pose (often the T-pose), not an animation
     if (c && c.duration > .1) actions[n] = mixer.clipAction(c);
   }
   if (!actions.idle) actions.idle = actions.talk || actions.walk || (m.clips[0] && mixer.clipAction(m.clips[0]));
-  let cur = null;
+  // Sitting without a "Sitting" clip: bend hips and knees by hand on top of the talk/idle clip.
+  const bone = re => { let b = null; inner.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+  const hips = bone(/Hips$/), legs = [bone(/LeftUpLeg$/), bone(/RightUpLeg$/)], knees = [bone(/LeftLeg$/), bone(/RightLeg$/)];
+  const canSit = hips && legs.every(Boolean) && knees.every(Boolean);
+  const baseY = inner.position.y, baseZ = inner.position.z;
+  let hipH = 0, thigh = 0;
+  if (canSit) {
+    obj.updateMatrixWorld(true);
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    hipH = hips.getWorldPosition(a).y;
+    thigh = legs[0].getWorldPosition(a).distanceTo(knees[0].getWorldPosition(b));
+  }
+  const bindQ = canSit ? [...legs, ...knees].map(o => o.quaternion.clone()) : [];
+  const qx = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+  let cur = null, state = 'idle';
   const setState = name => {
-    const a = actions[name] || actions.idle;
+    state = name;
+    const a = actions[name] || (name === 'sit' ? actions.talk || actions.idle : actions.idle);
     if (!a || a === cur) return;
     a.reset().fadeIn(.2).play();
     if (cur) cur.fadeOut(.2);
     cur = a;
   };
+  const update = dt => {
+    mixer.update(dt);
+    const handSit = state === 'sit' && !actions.sit && canSit;
+    inner.position.y = handSit ? baseY - (hipH - SEAT_H) : baseY;
+    inner.position.z = handSit ? baseZ - thigh * .45 : baseZ;
+    if (handSit) {
+      legs.forEach((o, i) => o.quaternion.copy(bindQ[i]).multiply(qx.setFromAxisAngle(X, -Math.PI / 2)));
+      knees.forEach((o, i) => o.quaternion.copy(bindQ[i + 2]).multiply(qx.setFromAxisAngle(X, Math.PI / 2)));
+    }
+  };
   setState('idle');
-  return {obj, setState, update: dt => mixer.update(dt)};
+  return {obj, setState, update};
 }

@@ -6,7 +6,7 @@ import {iconC} from './icons.js';
 import {makeModel, hasModel} from './models.js';
 
 const WH = 1.0;            // wall height (low "cut-away" walls so rooms stay visible)
-const PITCH = 56 * Math.PI / 180;
+const PITCH = 30 * Math.PI / 180;   // camera tilt: low, close to the characters' eye level
 
 const shade = (c, k) => {
   const n = parseInt(c.slice(1), 16);
@@ -102,6 +102,22 @@ export function createRenderer(canvas) {
     wallBase.setMatrixAt(i, M4.compose(new THREE.Vector3(x + .5, .09, y + .5), new THREE.Quaternion(), new THREE.Vector3(1.02, .18, 1.02)));
   });
   for (const w of [wallBody, wallCap, wallBase]) { w.castShadow = true; w.receiveShadow = true; scene.add(w); }
+  // Walls between the camera and the player are lowered (like a doll's house), so the low camera can see inside.
+  const CUT_H = .14, Q0 = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  let cutKey = '';
+  const isCut = (x, y, px, py) => y + 1 > py + .25 && y < py + 7 && Math.abs(x + .5 - px) < 7.5;
+  function cutWalls(px, py) {
+    const key = Math.round(px * 2) + ',' + Math.round(py * 2);
+    if (key === cutKey) return; cutKey = key;
+    wallCells.forEach(([x, y], i) => {
+      const h = isCut(x, y, px, py) ? CUT_H : WH;
+      wallBody.setMatrixAt(i, M4.compose(V.set(x + .5, h / 2, y + .5), Q0, Sc.set(1, h, 1)));
+      wallCap.setMatrixAt(i, M4.compose(V.set(x + .5, h + .04, y + .5), Q0, Sc.set(1.001, .08, 1.001)));
+      wallBase.setMatrixAt(i, M4.compose(V.set(x + .5, Math.min(.09, h / 2), y + .5), Q0, Sc.set(1.02, Math.min(.18, h), 1.02)));
+    });
+    wallBody.instanceMatrix.needsUpdate = wallCap.instanceMatrix.needsUpdate = wallBase.instanceMatrix.needsUpdate = true;
+    doors.forEach(d => { d.g.scale.y = isCut(d.x, d.y, px, py) ? CUT_H / WH : 1; });
+  }
 
   // ---------- doors ----------
   const doors = [];
@@ -119,7 +135,7 @@ export function createRenderer(canvas) {
       box(g, .07, .07, .16, '#e8a93c', .28, WH * .5, 0);
     }
     scene.add(g);
-    doors.push({ch, g});
+    doors.push({ch, g, x, y});
   }
 
   // ---------- furniture ----------
@@ -132,12 +148,60 @@ export function createRenderer(canvas) {
     furnG.clear();
     list.forEach(o => {
       const g = new THREE.Group(); g.position.set(o.x, 0, o.y); furnG.add(g);
-      makeFurn(g, o.k, o.w, FH[o.k] * .85, FC[o.k] || ['#aaa', '#888']);
+      makeFurn(g, o.k, o.w, FH[o.k] * .85, FC[o.k] || ['#aaa', '#888'], o.d || 1);
     });
   };
-  function makeFurn(g, k, w, h, [tc, fc]) {
+  function makeFurn(g, k, w, h, [tc, fc], dp) {
     const cx = w / 2, inset = .08;
     switch (k) {
+      case 'cdesk': {   // doctor's desk: doctor on the north side, patient on the south side
+        box2(g, w - .1, .06, .82, tc, fc, cx, .74, .5);
+        box(g, .5, .7, .74, fc, .32, .36, .5);                       // drawer unit
+        for (let i = 0; i < 3; i++) box(g, .3, .02, .02, '#e8d9be', .32, .2 + i * .2, .875, {cast: false});
+        box(g, .06, .7, .74, fc, w - .1, .36, .5);                     // side panel
+        box(g, w - .6, .4, .04, fc, cx + .2, .5, .14);                 // modesty panel (doctor side)
+        box(g, .56, .34, .04, '#22282b', 1.25, 1.03, .28);             // monitor
+        box(g, .06, .14, .06, '#3a4448', 1.25, .83, .3); box(g, .22, .02, .16, '#3a4448', 1.25, .78, .3);
+        box(g, .42, .02, .14, '#3a4448', 1.25, .78, .5, {cast: false}); // keyboard
+        box(g, .26, .02, .34, '#ffffff', .55, .78, .6, {cast: false}); box(g, .24, .02, .3, '#f6e7b8', .58, .79, .56, {cast: false});
+        cyl(g, .05, .12, '#5f9a8e', .2, .83, .3); cyl(g, .045, .1, '#ffffff', 1.7, .82, .62);
+        return;
+      }
+      case 'dchair':    // office chair facing the camera (south)
+        box(g, .5, .08, .48, tc, .5, .46, .52); box(g, .5, .5, .07, tc, .5, .78, .27);
+        cyl(g, .035, .36, '#3a3e41', .5, .24, .5); cyl(g, .26, .03, '#3a3e41', .5, .04, .5, 5);
+        box(g, .05, .04, .32, '#3a3e41', .24, .64, .5); box(g, .05, .04, .32, '#3a3e41', .76, .64, .5);
+        return;
+      case 'pchair':    // visitor chair facing the desk (north)
+        box(g, .46, .06, .44, tc, .5, .45, .45); box(g, .46, .42, .06, fc, .5, .7, .7);
+        for (const [lx, lz] of [[.3, .27], [.7, .27], [.3, .65], [.7, .65]]) box(g, .04, .42, .04, '#3a3e41', lx, .21, lz);
+        return;
+      case 'bookcase': {
+        box2(g, .9, h, .36, tc, fc, .5, h / 2, .22);
+        const cols = ['#b84a3a', '#5f9ae8', '#f2c14e', '#7fc29b', '#e8a93c', '#2f5a43', '#b58ad6'];
+        for (let r = 0; r < 4; r++) {
+          box(g, .82, .025, .3, fc, .5, .08 + r * h / 4, .24, {cast: false});
+          for (let i = 0; i < 6; i++) box(g, .1, h / 4 - .08, .24, cols[(i * 3 + r) % 7], .14 + i * .13, .08 + r * h / 4 + (h / 4 - .08) / 2 + .015, .25, {cast: false});
+        }
+        return;
+      }
+      case 'medcab':    // white medicine cabinet, doors facing east (into the room)
+        box2(g, .44, h, .8, tc, fc, .24, h / 2, .5);
+        box(g, .02, h * .55, .7, '#bfe0ea', .465, h * .66, .5, {cast: false});
+        box(g, .02, .08, .26, '#d8322e', .47, h * .3, .5, {cast: false}); box(g, .02, .26, .08, '#d8322e', .47, h * .3, .5, {cast: false});
+        return;
+      case 'couch':     // examination couch along the wall
+        box(g, .7, .36, dp - .2, '#cfd6d9', .5, .2, dp / 2);
+        box(g, .74, .12, dp - .16, tc, .5, .44, dp / 2);
+        box(g, .4, .02, dp - .5, '#ffffff', .5, .51, dp / 2 + .1, {cast: false});
+        box(g, .5, .1, .3, '#ffffff', .5, .54, .3);
+        box(g, .3, .25, .05, '#cfd6d9', .5, .2, dp - .1); // step
+        return;
+      case 'sink':
+        box2(g, .7, h, .5, tc, fc, .5, h / 2, .3);
+        box(g, .5, .06, .34, '#ffffff', .5, h + .03, .32); box(g, .4, .03, .26, '#9fb7c0', .5, h + .05, .32, {cast: false});
+        cyl(g, .025, .2, '#b8c4c8', .5, h + .14, .14); box(g, .6, .5, .03, '#dff1f7', .5, h + .55, .07);
+        return;
       case 'plant':
         cyl(g, .18, .32, '#8a5a36', .5, .16, .5);
         sph(g, .26, '#4f8a50', .5, .55, .5); sph(g, .18, '#5f9a5e', .35, .5, .42); sph(g, .18, '#5f9a5e', .65, .5, .58);
@@ -255,7 +319,21 @@ export function createRenderer(canvas) {
   function makeNPC(look) {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     blob(root, .8);
-    const legL = box(body, .14, .42, .16, '#3a3330', -.09, .21, 0), legR = box(body, .14, .42, .16, '#3a3330', .09, .21, 0);
+    // legs and arms hinge at hip/knee/shoulder so people can walk and sit
+    const leg = x => {
+      const hip = new THREE.Group(); hip.position.set(x, .44, 0); body.add(hip);
+      box(hip, .14, .23, .16, '#3a3330', 0, -.115, 0);
+      const knee = new THREE.Group(); knee.position.y = -.23; hip.add(knee);
+      box(knee, .13, .2, .15, '#3a3330', 0, -.1, 0); box(knee, .15, .06, .24, '#2b1f17', 0, -.19, .04);
+      return {hip, knee};
+    };
+    const arm = x => {
+      const sh = new THREE.Group(); sh.position.set(x, .9, 0); body.add(sh);
+      const a = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .28, 3, 8), mat(look.c)); a.position.y = -.17; a.castShadow = true; sh.add(a);
+      sph(sh, .06, SKIN, 0, -.37, 0);
+      return sh;
+    };
+    const legL = leg(-.09), legR = leg(.09), armL = arm(-.27), armR = arm(.27);
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .26, 4, 12), mat(look.c)); torso.position.y = .66; torso.castShadow = true; body.add(torso);
     const head = new THREE.Group(); head.position.y = 1.08; body.add(head);
     sph(head, .25, SKIN, 0, 0, 0);
@@ -267,7 +345,12 @@ export function createRenderer(canvas) {
     if (look.cap === 'nurse') { box(head, .3, .12, .2, '#ffffff', 0, .27, .02); box(head, .04, .08, .01, '#d8322e', 0, .27, .125); box(head, .1, .03, .01, '#d8322e', 0, .27, .126); }
     if (look.cap === 'guard') { cyl(head, .27, .12, '#22304a', 0, .24, 0); box(head, .3, .03, .18, '#22304a', 0, .19, .2); box(head, .07, .06, .02, '#e8a93c', 0, .26, .27); }
     if (look.lie) { body.rotation.x = -Math.PI / 2; body.position.set(0, .58, -.5); }
-    return {obj: root, legL, legR, body, lie: !!look.lie};
+    if (look.sit) {
+      for (const l of [legL, legR]) { l.hip.rotation.x = -Math.PI / 2; l.knee.rotation.x = Math.PI / 2; }
+      armL.rotation.x = armR.rotation.x = -.6; body.position.z = -.08;
+    }
+    if (look.face === 'n') root.rotation.y = Math.PI;
+    return {obj: root, legL, legR, armL, armR, body, lie: !!look.lie, sit: !!look.sit};
   }
 
   // ---------- player figures: 3D model if present, else the friend's drawing ----------
@@ -329,7 +412,7 @@ export function createRenderer(canvas) {
   // ---------- camera ----------
   const tgt = new THREE.Vector3(13.5, 0, 9), camT = new THREE.Vector3();
   let dist = 0, distUser = null, firstFrame = true;
-  const baseDist = () => { const a = camera.aspect; return a >= 1 ? 12 : 13 + (1 - a) * 14; };
+  const baseDist = () => { const a = camera.aspect; return a >= 1 ? 6.5 : 7 + (1 - a) * 6; };
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -347,15 +430,29 @@ export function createRenderer(canvas) {
     // world entities
     for (const e of v.E) {
       if (e.ty === 'npc') {
-        const r = record('e:' + e.id + ':' + JSON.stringify(e.look), () => { const n = makeNPC(e.look); n.mark = markSprite(1.75); n.obj.add(n.mark); return n; });
+        const useModel = e.look.model && hasModel(e.look.model);
+        const r = record('e:' + e.id + ':' + JSON.stringify(e.look) + useModel, () => {
+          let n;
+          if (useModel) {
+            const m = makeModel(e.look.model), g = new THREE.Group(); blob(g, .8); g.add(m.obj);
+            if (e.look.face === 'n') g.rotation.y = Math.PI;
+            n = {obj: g, model: m, sit: !!e.look.sit};
+          } else n = makeNPC(e.look);
+          n.mark = markSprite(1.75); n.obj.add(n.mark); return n;
+        });
         const moving = r.prev && Math.hypot(e.x - r.prev[0], e.y - r.prev[1]) > .001;
         if (moving) r.obj.rotation.y = Math.atan2(e.x - r.prev[0], e.y - r.prev[1]);
         r.prev = [e.x, e.y];
         r.obj.position.set(e.x, 0, e.y);
-        const sw = moving ? Math.sin(now * 10) * .5 : 0;
-        r.legL.rotation.x = sw; r.legR.rotation.x = -sw;
-        if (!r.lie) r.body.position.y = moving ? Math.abs(Math.sin(now * 10)) * .04 : Math.sin(now * 2 + e.x) * .012;
-        r.mark.visible = !!e.mark; r.mark.position.y = (r.lie ? 1.1 : 1.75) + Math.sin(now * 4) * .05;
+        if (r.model) { r.model.setState(moving ? 'walk' : r.sit ? 'sit' : 'idle'); r.model.update(dt); }
+        else if (!r.sit && !r.lie) {
+          const sw = moving ? Math.sin(now * 10) * .5 : 0;
+          r.legL.hip.rotation.x = sw; r.legR.hip.rotation.x = -sw;
+          r.legL.knee.rotation.x = moving ? Math.max(0, -sw) * .8 : 0; r.legR.knee.rotation.x = moving ? Math.max(0, sw) * .8 : 0;
+          r.armL.rotation.x = -sw * .7; r.armR.rotation.x = sw * .7;
+          r.body.position.y = moving ? Math.abs(Math.sin(now * 10)) * .04 : Math.sin(now * 2 + e.x) * .012;
+        } else if (r.sit) r.body.position.y = Math.sin(now * 2 + e.x) * .006;
+        r.mark.visible = !!e.mark; r.mark.position.y = (r.lie ? 1.1 : r.sit ? 1.45 : 1.75) + Math.sin(now * 4) * .05;
         r.hit.scale.set(1, 1.5, 1); r.hit.position.set(e.x, .75, e.y);
         r.hit.userData.eid = e.id;
       } else if (e.ty === 'item') {
@@ -385,10 +482,11 @@ export function createRenderer(canvas) {
       const r = record('p:' + pl.id + ':' + p.c, () => makePlayer(p.c));
       r.obj.position.set(p.x, 0, p.y);
       r.hit.scale.set(0, 0, 0);
-      const anim = p.mv ? 'walk' : pl.talk ? 'talk' : 'idle';
+      const anim = p.mv ? 'walk' : pl.sit ? 'sit' : pl.talk ? 'talk' : 'idle';
       if (r.model) {
         if (r.prev && Math.hypot(p.x - r.prev[0], p.y - r.prev[1]) > .002) r.face = Math.atan2(p.x - r.prev[0], p.y - r.prev[1]);
         r.prev = [p.x, p.y];
+        if (pl.sit) r.face = 0;
         if (r.face != null) { const d = ((r.face - r.obj.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; r.obj.rotation.y += d * Math.min(1, dt * 12); }
         r.model.setState(anim); r.model.update(dt);
       } else {
@@ -428,11 +526,12 @@ export function createRenderer(canvas) {
     const want = baseDist();
     if (distUser == null) dist = want; else dist = distUser;
     tgt.set(v.me.x, 0, v.me.y - .2);
-    if (v.dlgOpen) tgt.z += 1.2;
+    if (v.dlgOpen) tgt.z += 1.9;   // keep the speaker above the dialog sheet
+    cutWalls(v.me.x, v.me.y);
     const k = firstFrame ? 1 : Math.min(1, dt * 6);
     camT.lerp(tgt, k); firstFrame = false;
     camera.position.set(camT.x, camT.y + Math.sin(PITCH) * dist, camT.z + Math.cos(PITCH) * dist);
-    camera.lookAt(camT.x, camT.y + .5, camT.z);
+    camera.lookAt(camT.x, camT.y + .85, camT.z);
     renderer.render(scene, camera);
   }
 
@@ -450,7 +549,7 @@ export function createRenderer(canvas) {
 
   return {
     frame, pick, resize,
-    zoom(f) { distUser = Math.max(6, Math.min(24, (distUser ?? dist ?? baseDist()) * f)); },
+    zoom(f) { distUser = Math.max(3.5, Math.min(16, (distUser ?? dist ?? baseDist()) * f)); },
     snap() { firstFrame = true; },
   };
 }
