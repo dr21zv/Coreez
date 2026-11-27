@@ -1,0 +1,8 @@
+{
+  "_example": {
+    "file": "zaven.glb",
+    "height": 1.55,
+    "rotY": 0,
+    "anims": {"idle": "Idle", "walk": "Walking", "talk": "Talking"}
+  }
+}

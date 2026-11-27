@@ -1,0 +1,88 @@
+/* VOICE: cosy co-op hospital mystery, warm and a little spooky
+   IDEA: a hand-drawn hospital floor seen from above, with the friends' own drawings as heroes
+   PICTURE: the playable map itself, full screen
+   COLOUR and TYPE: espresso brown, parchment, ward teal, amber action button; Noto Serif Armenian titles
+   LAYOUT: game canvas full screen, objective card top left, timer and menu top right, action button bottom right */
+:root{color-scheme:light;--esp:#2b1f17;--par:#f3e8d6;--amb:#e8a93c;--teal:#5f9a8e;--red:#d8322e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#2a2019;overflow:hidden;font:16px/1.45 "Noto Sans Armenian",system-ui,sans-serif;color:var(--esp)}
+#app{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:600 15px "Noto Sans Armenian",sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--esp);background:#fff8ec;color:var(--esp);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+button.pri{background:var(--esp);color:#fff3e2}
+button:disabled{opacity:.45;cursor:default}
+.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.pane{background:#f3e8d6f0;border:2px solid var(--esp);border-radius:14px;padding:8px 12px;box-shadow:0 3px 0 #0004}
+#obj{flex:1;max-width:520px}
+#obj b{font:700 13px/1.2 "Noto Serif Armenian",serif;color:#7a5a3a;display:block}
+#objT{font-weight:600;font-size:15px;line-height:1.35}
+#inv{display:flex;flex-wrap:wrap;gap:5px}
+#inv:not(:empty){margin-top:6px}
+#inv em{font-style:normal;font-size:12px;font-weight:700;color:#7a5a3a;align-self:center}
+#inv button{pointer-events:auto;font-size:13px;min-height:34px;padding:0 10px;border-radius:9px;background:var(--esp);color:#f3e8d6;border-color:var(--esp);white-space:nowrap}
+#timer{font:800 18px/1.2 system-ui;white-space:nowrap}
+#timer.low{background:#fbd6d1;color:var(--red)}
+#menuB,#hintB{pointer-events:auto;min-height:40px;padding:0 12px}
+#bag{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:grid;justify-items:end;gap:6px}
+.slots{display:flex;gap:6px;background:#2b1f17d9;padding:6px;border-radius:14px;box-shadow:0 3px 0 #0005}
+.slots button{width:54px;height:54px;min-height:0;padding:4px;border-radius:10px;background:#f3e8d6;border:2px solid #8c7258}
+.slots button.empty{background:#3a2c21;border:2px dashed #5a4535;cursor:default}
+.slots button[aria-pressed=true]{border-color:var(--amb);box-shadow:0 0 0 2px var(--amb)}
+.slots img{width:100%;height:100%;display:block;pointer-events:none}
+#bagMenu{background:var(--par);border:2px solid var(--esp);border-radius:12px;padding:10px;display:grid;gap:6px;width:min(240px,80vw);box-shadow:0 3px 0 #0005}
+#bagMenu b{font-size:15px}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid #fff9;background:#0003;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#f3e8d6dd;border:2px solid var(--esp)}
+#hint{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px);transform:translateX(-50%);color:#f3e8d6;font-size:13px;background:#0006;padding:4px 12px;border-radius:99px;pointer-events:none;white-space:nowrap}
+#toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);max-width:88vw;background:var(--esp);color:#fff3e2;padding:10px 16px;border-radius:12px;font-weight:600;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+.sheet{position:absolute;inset:auto 0 0 0;display:flex;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.sheet .box{width:min(640px,100%);background:var(--par);border:3px solid var(--esp);border-radius:18px;padding:16px 18px;max-height:80vh;overflow:auto;box-shadow:0 6px 0 #0005}
+#dWho{font:700 20px/1.2 "Noto Serif Armenian",serif;display:block}
+#dTxt{margin:8px 0 12px;white-space:pre-line}
+#dOpts,#dX{display:grid;gap:8px}
+#dX:not(:empty){margin-bottom:10px}
+#dOpts button{text-align:left;padding:8px 14px}
+.ck[aria-pressed=true]{background:var(--teal);color:#fff;border-color:#2f5f56}
+#dX input{font:800 30px system-ui;letter-spacing:.35em;text-align:center;width:100%;padding:8px;border:2px solid var(--esp);border-radius:12px;background:#fff}
+.sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+.sigs button{padding:6px;display:grid;gap:2px;justify-items:center;font-size:13px}
+.sigs svg{width:100%;height:46px}
+.ref{border:2px dashed #8c7258;border-radius:12px;padding:6px 10px;text-align:center;font-size:13px}
+.ref svg{width:180px;max-width:100%;height:50px}
+.screen{position:absolute;inset:0;overflow:auto;background:#2a2019;color:#f3e8d6;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:900px;margin:0 auto}
+.screen h1{font:900 clamp(36px,8vw,60px)/1.05 "Noto Serif Armenian",serif;margin:8px 0 6px;color:#f7e9cf}
+.sub{margin:0 0 22px;color:#cdb99c}
+.screen h2{font:700 20px "Noto Serif Armenian",serif;margin:18px 0 10px}
+.screen h3{margin:0 0 10px;font-size:17px}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pick button{padding:6px 6px 8px;height:auto;display:grid;gap:6px;justify-items:center;background:#3a2c21;color:#f3e8d6;border-color:#5a4535}
+.pick button[aria-pressed=true]{border-color:var(--amb);box-shadow:0 0 0 2px var(--amb)}
+.pick .ph{width:100%;aspect-ratio:1;border-radius:9px;background:#f3e8d6 no-repeat 50% 0/130% auto}
+.pick button:disabled .ph{filter:grayscale(1)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:20px}
+.modes section{background:#3a2c21;border:2px solid #5a4535;border-radius:16px;padding:16px}
+.lvls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.lvls button{min-width:44px;padding:0;background:#f3e8d6}
+.lvls button[aria-pressed=true]{background:var(--amb)}
+.join{display:flex;gap:8px;margin-top:10px}
+.join input{flex:1;font:700 20px system-ui;letter-spacing:.2em;text-transform:uppercase;text-align:center;border-radius:12px;border:2px solid #5a4535;min-height:44px;background:#fff8ec;color:var(--esp)}
+.small{font-size:13px;color:#cdb99c;margin:10px 0 0}
+.code{font:900 56px/1 system-ui;letter-spacing:.2em;color:var(--amb);margin:8px 0}
+#plist{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+#plist li{background:#3a2c21;border-radius:10px;padding:8px 12px}
+.endc{position:absolute;inset:0;display:grid;place-items:center;background:#1a120dcc;padding:16px}
+.endc .box{width:min(460px,100%);background:var(--par);border:3px solid var(--esp);border-radius:20px;padding:22px;text-align:center}
+.endc h2{font:900 30px/1.1 "Noto Serif Armenian",serif;margin:0 0 8px}
+.endc p{margin:0 0 16px}
+.clue{background:#fff8ec;border:2px dashed #8c7258;border-radius:12px;padding:10px 12px;font-weight:600}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media(max-width:600px){.pick{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.pick button{font-size:12px}#objT{font-size:14px}#hint{white-space:normal;text-align:center;width:80vw}.slots button{width:48px;height:48px}}
+/* 3D view additions */
+#zoom{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:grid;gap:6px}
+#zoom button{width:44px;padding:0;font:800 22px system-ui;background:#f3e8d6f0}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#2a2019;color:#f3e8d6;font:600 16px "Noto Sans Armenian",sans-serif;z-index:5}
+#loading[hidden]{display:none}
