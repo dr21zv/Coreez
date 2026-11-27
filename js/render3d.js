@@ -2,6 +2,7 @@
 // this file only turns the current game state into a picture and answers "what did I tap?".
 import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
+import {footprint} from './layout.js';
 import {iconC} from './icons.js';
 import {makeModel, hasModel} from './models.js';
 
@@ -147,8 +148,11 @@ export function createRenderer(canvas) {
     furnSig = sig;
     furnG.clear();
     list.forEach(o => {
-      const g = new THREE.Group(); g.position.set(o.x, 0, o.y); furnG.add(g);
-      makeFurn(g, o.k, o.w, FH[o.k] * .85, FC[o.k] || ['#aaa', '#888'], o.d || 1);
+      // pieces are modelled facing south (+z); rotation r turns them in 90° steps around their footprint
+      const {W, D} = footprint(o), w = o.w, d = o.d || 1;
+      const pivot = new THREE.Group(); pivot.position.set(o.x + W / 2, 0, o.y + D / 2); pivot.rotation.y = (o.r || 0) * Math.PI / 2; furnG.add(pivot);
+      const g = new THREE.Group(); g.position.set(-w / 2, 0, -d / 2); pivot.add(g);
+      makeFurn(g, o.k, o.w, FH[o.k] * .85, FC[o.k] || ['#aaa', '#888'], d);
     });
   };
   function makeFurn(g, k, w, h, [tc, fc], dp) {
@@ -350,6 +354,7 @@ export function createRenderer(canvas) {
       armL.rotation.x = armR.rotation.x = -.6; body.position.z = -.08;
     }
     if (look.face === 'n') root.rotation.y = Math.PI;
+    if (typeof look.faceA === 'number') root.rotation.y = look.faceA;
     return {obj: root, legL, legR, armL, armR, body, lie: !!look.lie, sit: !!look.sit};
   }
 
@@ -385,8 +390,8 @@ export function createRenderer(canvas) {
   ring.position.y = .02; fxG.add(ring);
   const tapRing = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#e8a93c', transparent: true, depthWrite: false}));
   tapRing.position.y = .02; fxG.add(tapRing);
-  const dark = new THREE.Mesh(new THREE.BoxGeometry(6, 2.4, 4.2), new THREE.MeshBasicMaterial({color: '#0b0805', transparent: true, opacity: .9, depthWrite: false}));
-  dark.position.set(24, 1.2, 3); scene.add(dark);
+  const dark = new THREE.Mesh(new THREE.BoxGeometry(1, 2.4, 1), new THREE.MeshBasicMaterial({color: '#0b0805', transparent: true, opacity: .9, depthWrite: false}));
+  scene.add(dark);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), new THREE.MeshStandardMaterial({color: '#4fd27a', emissive: '#4fd27a', emissiveIntensity: 1}));
   const lampLight = new THREE.PointLight('#4fd27a', 2, 3);
   lamp.add(lampLight); scene.add(lamp);
@@ -436,6 +441,7 @@ export function createRenderer(canvas) {
           if (useModel) {
             const m = makeModel(e.look.model), g = new THREE.Group(); blob(g, .8); g.add(m.obj);
             if (e.look.face === 'n') g.rotation.y = Math.PI;
+            if (typeof e.look.faceA === 'number') g.rotation.y = e.look.faceA;
             n = {obj: g, model: m, sit: !!e.look.sit};
           } else n = makeNPC(e.look);
           n.mark = markSprite(1.75); n.obj.add(n.mark); return n;
@@ -487,7 +493,7 @@ export function createRenderer(canvas) {
       if (r.model) {
         if (r.prev && Math.hypot(p.x - r.prev[0], p.y - r.prev[1]) > .002) r.face = Math.atan2(p.x - r.prev[0], p.y - r.prev[1]);
         r.prev = [p.x, p.y];
-        if (pl.sit) r.face = 0;
+        if (pl.sit) r.face = pl.sitF || 0;
         if (r.face != null) { const d = ((r.face - r.obj.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; r.obj.rotation.y += d * Math.min(1, dt * 12); }
         r.model.setState(anim); r.model.update(dt);
       } else {
@@ -520,8 +526,9 @@ export function createRenderer(canvas) {
       if (a < 1) { tapRing.position.set(v.tapFx.x, .02, v.tapFx.y); const s = .2 + a * .45; tapRing.scale.set(s, 1, s); tapRing.material.opacity = 1 - a; }
     } else tapRing.visible = false;
     dark.visible = !!v.darkArchive;
-    lamp.visible = v.dutyLampX != null;
-    if (v.dutyLampX != null) { lamp.position.set(v.dutyLampX + .5, WH + .2, 21.5); const g = .6 + .4 * Math.sin(now * 3.3); lamp.material.emissiveIntensity = g * 1.4; lampLight.intensity = g * 3; }
+    if (v.darkArchive) { const b = v.darkArchive; dark.scale.set(b.x1 - b.x0, 1, b.y1 - b.y0 + .2); dark.position.set((b.x0 + b.x1) / 2, 1.2, (b.y0 + b.y1) / 2 - .1); }
+    lamp.visible = !!v.dutyLamp;
+    if (v.dutyLamp) { lamp.position.set(v.dutyLamp[0] + .5, WH + .2, v.dutyLamp[1] + .5); const g = .6 + .4 * Math.sin(now * 3.3); lamp.material.emissiveIntensity = g * 1.4; lampLight.intensity = g * 3; }
 
     // camera follow
     const want = baseDist();

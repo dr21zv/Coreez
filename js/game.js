@@ -1,12 +1,14 @@
 // Game logic: levels, dialogs, inventory, input, multiplayer flow.
 // Drawing is done by render3d.js.
-import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,STAFFL,AMBSP,NPC,TRI,TPOS,INJ,IPOS} from './data.js';
+import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,STAFFL,NPC,TRI,INJ} from './data.js';
 import {iconURL} from './icons.js';
 import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
 import {loadModels,modelKeys} from './models.js';
 import {createStaff} from './staff.js';
-const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty));
+import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
+await loadLayout();   // the floor plan (layout/hospital.json if present) must be known before anything is built
+const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),()=>S,(x,y)=>solidAt(x,y));
 
 const $=id=>document.getElementById(id);
 // ---------- map collision ----------
@@ -17,7 +19,7 @@ function blocked(x,y){const r=.26;for(const [px,py] of [[x-r,y-.28],[x+r,y-.28],
 
 // ---------- state ----------
 let ik=0;
-const WORLD=l=>{const w=[['Գիրք',2.5,16.6],['Ջերմաչափ',4.5,9.3],['Ձեռնոցներ',1.6,8.5],['Բաժակ',12.4,16.6],['Թղթապանակ «Հաշվետվություն»',23.6,3.6]];if(l===4)w.push(['Լապտեր',24.5,16.5]);if(l===8)w.push(['Վիրակապ',21.5,16.6]);return w.map(([n,x,y])=>({k:'w'+(ik++)+Math.random().toString(36).slice(2,6),n,x,y,h:null}))};
+const WORLD=l=>{const w=[['Գիրք',...pin('it_book')],['Ջերմաչափ',...pin('it_thermo')],['Ձեռնոցներ',...pin('it_gloves')],['Բաժակ',...pin('it_cup')],['Թղթապանակ «Հաշվետվություն»',...pin('it_folder')]];if(l===4)w.push(['Լապտեր',...pin('it_torch')]);if(l===8)w.push(['Վիրակապ',...pin('it_bandage')]);return w.map(([n,x,y])=>({k:'w'+(ik++)+Math.random().toString(36).slice(2,6),n,x,y,h:null}))};
 const fresh=l=>({lvl:l,f:{},items:WORLD(l),t:LV[l].time||null,done:false,fail:false,run:Math.random()});
 let S=fresh(1),mode='solo',net=null,myId='me',inGame=false,lastRun=null,started=false;
 const me={c:0,x:13.5,y:9,dir:1,mv:false,an:0,n:''};
@@ -74,8 +76,10 @@ let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add(
 
 // ---------- level content ----------
 // the player sits in the doctor's chair while seeing the patient, and stands up when the dialogs end
-function sitDoc(di){const x0=DOCS[di].x0;me.seat={x:x0+1.5,y:22.55,di};me.path=null;me.goal=null;me.dir=1}
-function standUp(){const x0=DOCS[me.seat.di].x0;me.seat=null;me.x=x0+2.5;me.y=22.95}
+function sitDoc(di){const c=seat(S,'doc'+di+'_chair');me.seat={x:c.x,y:c.y+.05,f:c.f,di};me.path=null;me.goal=null;me.dir=1}
+// get up next to the chair, on the first free tile
+function standUp(){const o=furnById(S,'doc'+me.seat.di+'_chair'),tx=o?o.x:Math.floor(me.x),ty=o?o.y:Math.floor(me.y);me.seat=null;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])if(!solidAt(tx+dx,ty+dy)){me.x=tx+dx+.5;me.y=ty+dy+.7;return}}
 function consult(c,onOk){
   const seen=[],ord=c.dx.map((_,i)=>i).sort(()=>Math.random()-.5);
   const show=()=>{let txt=c.pt+'\n«'+c.cc+'»';seen.forEach(i=>txt+='\n• '+c.inv[i][0]+'՝ '+c.inv[i][1]);
@@ -83,13 +87,14 @@ function consult(c,onOk){
   const diag=()=>ask('Ախտորոշում',c.pt+'\nԻ՞նչ ախտորոշում ես դնում։',ord.map(i=>c.dx[i]),k=>{if(ord[k]===0)say(c.pt.split(',')[0],c.ok,onOk);else{toast('Հիվանդը կասկածով է նայում… Ուշադիր նայիր տվյալներին');if(S.t!=null)patch({dt:-10});show()}});
   show();
 }
-let AMB=[];
+let AMB=[],AMBSP=[];
 // background people: visitors (simple figures, or 3D models with "role":"visitor")
 // and hospital staff (3D models with "role":"staff" in models/models.json)
 // background visitors (simple figures, or 3D models with "role":"visitor"); staff live in staff.js
 function ambInit(){
   const vm=modelKeys('visitor');
-  AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:10.5,y:11.7,name:'Այցելու',lines:AMBL,
+  const ent=doorOutside('e','r');AMBSP=floorSpots('crhk');
+  AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:ent.x,y:ent.y,name:'Այցելու',lines:AMBL,
     look:vm.length?{model:vm[i%vm.length]}:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},
     path:null,wait:i*2.2+.5,line:AMBL[i]}));
   staff.init();
@@ -130,40 +135,41 @@ function ents(){
   const f=S.f,l=S.lvl,E=[];
   const npc=(id,x,y,look,name,verb,act,mark)=>E.push({id,x,y,ty:'npc',look,name,verb,act,mark:!!mark});
   const item=(id,x,y,col,name,act)=>E.push({id,x,y,ty:'item',col,name,verb:'Վերցնել',act,mark:true});
-  const st=(id,x,y,name,verb,act,mark)=>E.push({id,x,y,ty:'st',name,verb,act,mark:!!mark});
+  // st(id, x, y, …) or st(id, 'furnitureId', 0, …): the second form stands in front of that furniture
+  const st=(id,x,y,name,verb,act,mark)=>{let hx,hy;if(typeof x==='string'){const a=front(S,x);if(!a)return;({x,y,hx,hy}=a)}E.push({id,x,y,hx,hy,ty:'st',name,verb,act,mark:!!mark})};
   const done=S.done;
   // Anahit always present
   const anaMark=(l===2&&TRI.every((_,i)=>f['p'+i])&&!f.card)||(l===6&&f.res&&!f.rep);
-  npc('anahit',11.4,7.3,NPC.nurse,'Անահիտ','Խոսել',()=>{
+  npc('anahit',...pin('anahit'),NPC.nurse,'Անահիտ','Խոսել',()=>{
     if(has('Սուրճ')&&!S.done)return say('Անահիտ, բուժքույր','Սո՞ւրճ ինձ համար։ Ա՜խ, շնորհակալ եմ… Լավ, մի գաղտնիք ասեմ․ պրոֆեսորն ու Սարոյանը վերջերս շատ էին վիճում։',()=>patch({rem:['Սուրճ']}));
     if(l===2&&TRI.every((_,i)=>f['p'+i])&&!f.card)return say('Անահիտ, բուժքույր','Հիանալի տեսակավորում։ Ահա բանալի-քարտը, այն պետք կգա։',()=>patch({f:{card:1},add:['Բանալի-քարտ'],done:1}));
     if(l===6&&f.res&&!f.rep)return say('Անահիտ, բուժքույր','Կավի՞ճ… Ուրեմն հիվանդանոցում կեղծ դեղեր կան։ Պետք է պարզել՝ ով է դրանք բերում։',()=>patch({f:{rep:1},done:1}));
     say('Անահիտ, բուժքույր',done?'Լավ աշխատեցիք։':['Ես այստեղ եմ, բայց հերթը շատ է։ Փնտրեք, զննեք ամեն ինչ։','Պրոֆեսորը միշտ ասում էր՝ բժիշկը նախ նայում է, հետո մտածում։','Եթե խրվեք, մենյուի կողքին «Հուշում» կա։'][S.lvl%3]);
   },anaMark&&!done);
   // Aram always in corridor
-  npc('aram',14.5,2.7,NPC.aram,'Արամ','Խոսել',()=>{
+  npc('aram',...pin('aram'),NPC.aram,'Արամ','Խոսել',()=>{
     if(l===5&&f.g3&&!f.ask)return say('Արամ, սանիտար','Պահարանի կոդը գիտեմ, բայց այն գրված էր հեռախոսիս մեջ, իսկ հեռախոսս կորել է։ Առավոտյան ծաղիկներ էի ջրում, հետո՝ չկա…',()=>patch({f:{ask:1}}));
     if(l===5&&has('Հեռախոս'))return say('Արամ, սանիտար','Իմ հեռախոսը։ Շնորհակալ եմ։ Պահարանի կոդը՝ 731։',()=>patch({f:{code:1},rem:['Հեռախոս']}));
     if(l===5&&f.code)return say('Արամ, սանիտար','Կոդը՝ 731։');
     say('Արամ, սանիտար',['Ես միշտ ինչ-որ բան եմ կորցնում…','Գիշերը միջանցքում քայլեր եմ լսել։ Վախենալու է։','Պրոֆեսորը լավ մարդ է։ Հուսով եմ՝ նրան ոչինչ չի պատահել։'][l%3]);
   },l===5&&((f.g3&&!f.ask)||(f.phone&&!f.code)));
-  st('desk',3,2.15,'Գրասեղան','Զննել',()=>say('Գրասեղան',l===4?'Պրոֆեսորի նոթատետրում գրված է՝ «Արխիվի կոդը՝ կարմիրների պալատները, աճման կարգով»։':l===1?'Թղթեր և սառած սուրճ։ Օրացույցում երեկվա օրը շրջանակի մեջ է առնված, կողքին գրված է «Ս.»։':'Թղթեր, դեղատոմսեր, սառած սուրճի բաժակ։'));
-  st('board',9.5,7.15,'Տախտակ','Կարդալ',()=>say('Պալատների տախտակ',l<2||(l===2&&!f.card)?'Կարմիր հիվանդների պալատները կնշվեն այստեղ։':'Կարմիր հիվանդները տեղափոխվել են 2, 5 և 8 պալատներ։'),l===4&&!f.door1);
+  st('desk','desk',0,'Գրասեղան','Զննել',()=>say('Գրասեղան',l===4?'Պրոֆեսորի նոթատետրում գրված է՝ «Արխիվի կոդը՝ կարմիրների պալատները, աճման կարգով»։':l===1?'Թղթեր և սառած սուրճ։ Օրացույցում երեկվա օրը շրջանակի մեջ է առնված, կողքին գրված է «Ս.»։':'Թղթեր, դեղատոմսեր, սառած սուրճի բաժակ։'));
+  st('board','board',0,'Տախտակ','Կարդալ',()=>say('Պալատների տախտակ',l<2||(l===2&&!f.card)?'Կարմիր հիվանդների պալատները կնշվեն այստեղ։':'Կարմիր հիվանդները տեղափոխվել են 2, 5 և 8 պալատներ։'),l===4&&!f.door1);
   if(l===1){
-    if(!f.moved)st('ward',5.5,2.2,'Պահարան','Հրել',()=>{
+    if(!f.moved)st('ward','ward',0,'Պահարան','Հրել',()=>{
       if(f.moved)return;
       const tot=Object.keys(P).length,near=Object.values(P).filter(p=>Math.hypot(p.x-5.5,p.y-2.2)<1.9).length;
       if(mode==='solo'||tot<2||near>=2)say('Պահարան',tot>=2?'Միասին հրեցիք, և պահարանը տեղաշարժվեց։ Հետևում ինչ-որ բան կա…':'Ամբողջ ուժով հրեցիր, և պահարանը տեղաշարժվեց։ Հետևում ինչ-որ բան կա…',()=>patch({f:{moved:1}}));
       else toast('Պահարանը շատ ծանր է։ Կանչիր ընկերոջդ և հրեք միասին');
     },!f.moved);
-    if(f.moved&&!f.dict)item('dict',5.5,1.7,'#3d3d3d','Ձայնագրիչ',()=>say('Ձայնագրիչ','Սեղմում ես կոճակը․\n«…Եթե ես անհետացել եմ, փնտրեք արխիվում։ Եվ մի՛ վստահեք Ս.-ին…»',()=>patch({f:{dict:1},add:['Ձայնագրիչ'],done:1})));
+    if(f.moved&&!f.dict)item('dict',...(w=>[w.x-.5,w.y+.7])(furnById(S,'ward')),'#3d3d3d','Ձայնագրիչ',()=>say('Ձայնագրիչ','Սեղմում ես կոճակը․\n«…Եթե ես անհետացել եմ, փնտրեք արխիվում։ Եվ մի՛ վստահեք Ս.-ին…»',()=>patch({f:{dict:1},add:['Ձայնագրիչ'],done:1})));
   }
-  if(l===2)TRI.forEach((p,i)=>{if(f['p'+i])return;npc('p'+i,TPOS[i][0],TPOS[i][1],{c:NPC.pat[i%4],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a'][i%4]},p[0].split(',')[0],'Տեսակավորել',()=>
+  if(l===2)TRI.forEach((p,i)=>{if(f['p'+i])return;npc('p'+i,...pin('tri'+i),{c:NPC.pat[i%4],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a'][i%4]},p[0].split(',')[0],'Տեսակավորել',()=>
     ask(p[0],p[1]+'\nԻ՞նչ գույն ես տալիս։',['Կարմիր','Դեղին','Կանաչ'],k=>{
       if(k===p[2]){patch({f:{['p'+i]:1}});toast(p[2]===0?`${p[0].split(',')[0]}-ին տեղափոխում են ${p[3]} պալատ`:'Ճիշտ է')}
       else{patch({dt:-10});toast('Սխալ գույն է, −10 վայրկյան')}}),true)});
   if(l===3){
-    npc('tig',17.6,10.3,{c:NPC.pat[0],h:'#2a1b12',lie:1},'Տիգրան','Զննել',()=>{
+    npc('tig',...(b=>b?[b.x+.6,b.y+.3]:[17.6,10.3])(furnById(S,'bed')),{c:NPC.pat[0],h:'#2a1b12',lie:1},'Տիգրան','Զննել',()=>{
       if(!f.ex)return say('Տիգրան, 19 տ.','«Շատ ծարավ եմ, անընդհատ զուգարան եմ գնում…»\nՇնչում է խոր ու աղմկոտ, բերանից ացետոնի հոտ է գալիս։ Արյան և մեզի նմուշ վերցրիր։',()=>patch({f:{ex:1},add:['Տիգրանի նմուշ']}));
       if(!f.lab)return toast('Տիգրանը սպասում է։ Առանց անալիզների պատասխանը պարզ չէ');
       if(!f.dx)return ask('Ախտորոշում','Գլյուկոզ՝ 28 մմոլ/լ, մեզում կետոններ +++, ծարավ, ացետոնի հոտ, խոր շնչառություն։ Ի՞նչ ախտորոշում ես դնում։',['Դիաբետիկ կետոացիդոզ','Հիպոգլիկեմիա','Թոքաբորբ','Սննդային թունավորում'],k=>{if(k===0){patch({f:{dx:1}});toast('Ճիշտ է։ Հիմա ընտրիր բուժումը')}else{patch({dt:-10});toast('Ոչ։ Նայիր գլյուկոզին և կետոններին, −10 վ')}});
@@ -171,15 +177,15 @@ function ents(){
     },!f.ex||(f.lab&&!f.tx));
   }
   if(l===4){
-    if(!f.door1)st('kpad',19.5,3.6,'Արխիվի կողպեք','Մուտքագրել կոդը',()=>keypad('Արխիվի կողպեք','Թվային կողպեք։ Մուտքագրիր 3 թվանշան։','258',ok=>{if(ok){patch({f:{door1:1}});toast('Դուռը բացվեց')}else toast('Սխալ կոդ է')}),true);
-    else [[22,'Հին ռենտգենյան նկարներ։'],[23,'2019 թվականի հաշվետվություններ։'],[25,null],[26,'Դատարկ է, միայն փոշի։']].forEach(([x,t])=>st('cab'+x,x+.5,2.15,'Պահարան','Փնտրել',()=>{
+    if(!f.door1)st('kpad',doorOutside('1').x,doorOutside('1').y,'Արխիվի կողպեք','Մուտքագրել կոդը',()=>keypad('Արխիվի կողպեք','Թվային կողպեք։ Մուտքագրիր 3 թվանշան։','258',ok=>{if(ok){patch({f:{door1:1}});toast('Դուռը բացվեց')}else toast('Սխալ կոդ է')}),true);
+    else [[22,'Հին ռենտգենյան նկարներ։'],[23,'2019 թվականի հաշվետվություններ։'],[25,null],[26,'Դատարկ է, միայն փոշի։']].forEach(([x,t])=>st('cab'+x,'cab'+x,0,'Պահարան','Փնտրել',()=>{
       if(!has('Լապտեր'))return say('Պահարան','Արխիվում մութ է, լույսը չի վառվում։ Ոչինչ չի երևում…');
       if(t)return say('Պահարան',t);
       if(!f.folder)say('Պահարան','Գտար պրոֆեսորի թղթապանակը։ Ներսում ցուցակ է՝ «Չլավացող հիվանդներ», 11 անուն, և նշում՝ «դեղերը չեն աշխատում»։',()=>patch({f:{folder:1},add:['Թղթապանակ'],done:1}));
     },!f.folder));
   }
   if(l===5||l===6){
-    npc('guard',18.5,7.5,NPC.guard,'Հրաչյա','Խոսել',()=>{
+    npc('guard',...pin('guard'),NPC.guard,'Հրաչյա','Խոսել',()=>{
       if(l===6){if(!f.pill)return say('Հրաչյա, պահակ','Մի օր է՝ խմում եմ ձեր հակաբիոտիկը, բայց ավելի վատ եմ։ Ահա հաբերը, նայեք, ինչ-որ բան այն չէ։',()=>patch({f:{pill:1},add:['Հաբեր']}));return say('Հրաչյա, պահակ','Խը՛, խը՛… Գտա՞ք, ինչն է պատճառը։')}
       if(!f.g1)return say('Հրաչյա, պահակ','Խը՛, խը՛… Երեք օր է հազում եմ, ջերմությունս 39 է, շնչելիս կողքս ցավում է։ Արյան նմուշ վերցրիր։',()=>patch({f:{g1:1},add:['Հրաչյայի նմուշ']}));
       if(!f.g2)return toast('Պետք է իմանալ, թե ինչ ցույց կտա արյունը');
@@ -189,62 +195,62 @@ function ents(){
     },l===5?(!f.g1||(f.g2&&!f.g3)||has('Հակաբիոտիկ')):!f.pill);
   }
   if(l===5){
-    if(f.door2)st('safe',25.5,9.6,'Պահարան','Մուտքագրել կոդը',()=>{if(f.med)return toast('Պահարանը դատարկ է');keypad('Դեղերի պահարան','Մուտքագրիր 3 թվանշանով կոդը։','731',ok=>{if(ok){patch({f:{med:1},add:['Հակաբիոտիկ']});toast('Վերցրիր հակաբիոտիկը')}else toast('Սխալ կոդ է')})},f.code&&!f.med);
+    if(f.door2)st('safe','safe',0,'Պահարան','Մուտքագրել կոդը',()=>{if(f.med)return toast('Պահարանը դատարկ է');keypad('Դեղերի պահարան','Մուտքագրիր 3 թվանշանով կոդը։','731',ok=>{if(ok){patch({f:{med:1},add:['Հակաբիոտիկ']});toast('Վերցրիր հակաբիոտիկը')}else toast('Սխալ կոդ է')})},f.code&&!f.med);
   }
   if(l===7){
-    [[22,'Վիրակապեր և բինտեր։'],[24,null],[26,'Վիտամինների տուփեր։']].forEach(([x,t])=>st('sh'+x,x+.5,7.15,'Դարակ','Փնտրել',()=>{if(t)return say('Դարակ',t);if(!f.log)say('Դարակ','Գտար դեղերի տրման մատյանը։',()=>patch({f:{log:1},add:['Մատյան']}))},!f.log));
-    st('sigs',23.5,2.15,'Ստորագրությունների արխիվ','Համեմատել',()=>{
+    [[22,'Վիրակապեր և բինտեր։'],[24,null],[26,'Վիտամինների տուփեր։']].forEach(([x,t])=>st('sh'+x,'sh'+x,0,'Դարակ','Փնտրել',()=>{if(t)return say('Դարակ',t);if(!f.log)say('Դարակ','Գտար դեղերի տրման մատյանը։',()=>patch({f:{log:1},add:['Մատյան']}))},!f.log));
+    st('sigs','cab23',0,'Ստորագրությունների արխիվ','Համեմատել',()=>{
       if(!has('Մատյան'))return say('Արխիվ',f.log?'Համեմատելու համար մատյանը պետք է քո ձեռքում լինի։':'Այստեղ աշխատակիցների ստորագրությունների նմուշներն են։ Համեմատելու համար նախ գտիր մատյանը։');
       if(!f.sig)sigPuzzle(ok=>{if(ok)say('Հետք','Կեղծ խմբաքանակները ստորագրված են «Ս.»-ով, ոչ թե դեղագործի կողմից։ Մատյանի մեջ դրված էր պրոֆեսորի օրագրի 2-րդ էջը։',()=>patch({f:{sig:1},add:['Օրագրի էջ 2'],done:1}));else toast('Ոչ ճիշտ։ Համեմատիր ստորագրությունների ձևը')});
     },f.log&&!f.sig);
   }
   if(l===8){
     INJ.forEach(([n,need],i)=>{if(f['h'+i])return;const lab=need==='lab';
-      npc('i'+i,IPOS[i][0],IPOS[i][1],{c:NPC.pat[(i+1)%4],h:['#1c1512','#5b3a22','#2a1b12'][i%3],hurt:1},n,f['s'+i]?'Օգնել':'Զննել',()=>{
+      npc('i'+i,...pin('inj'+i),{c:NPC.pat[(i+1)%4],h:['#1c1512','#5b3a22','#2a1b12'][i%3],hurt:1},n,f['s'+i]?'Օգնել':'Զննել',()=>{
         if(!f['s'+i])return say(n,lab?'Շատ արյուն եմ կորցրել։ Պետք է որոշել արյան խումբը։ Վերցրու նմուշս։':`Ինձ շտապ պետք է ${need==='Ցավազրկող'?'ցավազրկող':'վիրակապ'}։`,()=>patch({f:{['s'+i]:1},add:lab?['Նմուշ '+(i+1)]:[]}));
         const want=lab?'Արդյունք '+(i+1):need;
         if(has(want)){const h=INJ.filter((_,j)=>f['h'+j]).length+1;patch({rem:[want],f:{['h'+i]:1},done:h>=6?1:0});toast(lab?'Արյան խումբը որոշված է, փոխներարկումը սկսվեց':'Օգնեցիր '+n+'-ին')}
         else toast(lab?'Նմուշը տար լաբորատորիա':`Բեր ${need.toLowerCase()} դեղատնից`);
       },!f['s'+i]||has(lab?'Արդյունք '+(i+1):need));});
-    [[22,'Ցավազրկող'],[24,'Վիրակապ']].forEach(([x,t])=>st('sh'+x,x+.5,7.15,'Դարակ՝ '+t.toLowerCase(),'Վերցնել',()=>{patch({add:[t]});toast('Վերցրիր՝ '+t.toLowerCase())}));
+    [[22,'Ցավազրկող'],[24,'Վիրակապ']].forEach(([x,t])=>st('sh'+x,'sh'+x,0,'Դարակ՝ '+t.toLowerCase(),'Վերցնել',()=>{patch({add:[t]});toast('Վերցրիր՝ '+t.toLowerCase())}));
   }
   const flav=(id,x,y,name,txt)=>st(id,x,y,name,'Զննել',()=>say(name,txt));
-  flav('coat',1.5,2.15,'Վերարկու','Պրոֆեսորի վերարկուն է։ Ուրեմն նա շենքից դուրս չի եկել… Գրպանում՝ թուղթ «Ս. — ուրբաթ, 23:00»։');
-  flav('bin',6.5,4.5,'Աղբաման',l===1&&!f.moved?'Աղբամանում ճմրթված թուղթ կա՝ պրոֆեսորի ձեռագրով․ «Կարևորը թաքցրել եմ ծանր պահարանի հետևում»։':'Ճմրթված թղթեր և սուրճի բաժակներ։');
-  flav('bench',11,2.15,'Նստարան','Նստարան։ Տակին ինչ-որ մեկը մաստակ է կպցրել։');
-  flav('poster',16.5,2.15,'Պաստառ','Պաստառ՝ «Լվացե՛ք ձեռքերը»։ Անկյունում մատիտով գրված է՝ «7 3 …», մնացածը ջնջված է։');
-  flav('ext',17.5,2.15,'Կրակմարիչ','Կրակմարիչ։ Վերջին ստուգումը՝ 2025 թվական։');
-  flav('plantA',8.5,2.15,'Ծաղկաման','Ծաղկաման։ Հողը թաց է, վերջերս ջրել են։');
-  if(l===5&&f.ask&&!f.phone)st('plantB',19.5,2.15,'Ծաղկաման','Զննել',()=>say('Ծաղկաման','Տերևների մեջ ինչ-որ բան է փայլում… Արամի հեռախոսն է։',()=>patch({f:{phone:1},add:['Հեռախոս']})));
-  else flav('plantB',19.5,2.15,'Ծաղկաման','Ծաղկաման։ Տերևների արանքում փոշի է։');
-  flav('plantC',8.5,11.2,'Ծաղկաման','Արհեստական ծաղիկ է։');
-  flav('fridge',6.5,7.15,'Սառնարան','Նմուշների սառնարան՝ +4 °C։ Ներսում արյան նմուշներ են՝ անուններով։');
-  flav('micro',5.5,7.15,'Մանրադիտակ','Մանրադիտակ։ Ապակու վրա արյան քսուք է, էրիթրոցիտները նորմալ են։');
-  flav('shelfL',2,11.2,'Լաբորատոր դարակ','Ռեակտիվներ, փորձանոթներ, ձեռնոցներ։');
-  flav('chairs',16,7.15,'Աթոռներ','Սպասասրահի աթոռներ։ Մեկի վրա մոռացված թերթ կա։');
-  flav('cooler',19.5,7.15,'Ջրի ապարատ','Ջրի ապարատ։ Բաժակները վերջացել են։');
-  flav('counter',13.5,7.15,'Ընդունարանի գրասեղան','Համակարգչում հիվանդների հերթն է։ Կողքին գրիչ կա՝ «Ս.» տառերով։');
-  flav('crates',22,11.2,'Արկղեր',S.lvl>=6?'Արկղերի վրա գրված է՝ «Ամոքսիցիլին, խմբաքանակ 14.03»։ Ամսաթիվը ինչ-որ տեղ արդեն տեսել ես…':'Դեղերի փակ արկղեր։');
-  if(l!==3)flav('bed',18.2,9.9,'Մահճակալ','Մաքուր մահճակալ։ Սավանը նոր է փոխված։');
-  if(l!==4&&l!==7)[22,23,25,26].forEach(x=>flav('cab'+x,x+.5,2.15,'Արխիվային պահարան',S.lvl<4?'Կողպված է։':'Հին հիվանդության պատմություններ։'));
-  if(l===7)[22,25,26].forEach(x=>flav('cab'+x,x+.5,2.15,'Արխիվային պահարան','Հին հիվանդության պատմություններ։'));
-  if(l!==7&&l!==8)[22,24,26].forEach(x=>flav('sh'+x,x+.5,7.15,'Դարակ',S.lvl<6?'Դեղատան դարակ։':'Դեղերի տուփեր, վիրակապեր, վիտամիններ։'));
-  if(l!==5)flav('safe',25.5,9.6,'Պահարան','Կողպված պահարան։');
+  flav('coat','coat',0,'Վերարկու','Պրոֆեսորի վերարկուն է։ Ուրեմն նա շենքից դուրս չի եկել… Գրպանում՝ թուղթ «Ս. — ուրբաթ, 23:00»։');
+  flav('bin','bin',0,'Աղբաման',l===1&&!f.moved?'Աղբամանում ճմրթված թուղթ կա՝ պրոֆեսորի ձեռագրով․ «Կարևորը թաքցրել եմ ծանր պահարանի հետևում»։':'Ճմրթված թղթեր և սուրճի բաժակներ։');
+  flav('bench','bench',0,'Նստարան','Նստարան։ Տակին ինչ-որ մեկը մաստակ է կպցրել։');
+  flav('poster','poster',0,'Պաստառ','Պաստառ՝ «Լվացե՛ք ձեռքերը»։ Անկյունում մատիտով գրված է՝ «7 3 …», մնացածը ջնջված է։');
+  flav('ext','ext',0,'Կրակմարիչ','Կրակմարիչ։ Վերջին ստուգումը՝ 2025 թվական։');
+  flav('plantA','plantA',0,'Ծաղկաման','Ծաղկաման։ Հողը թաց է, վերջերս ջրել են։');
+  if(l===5&&f.ask&&!f.phone)st('plantB','plantB',0,'Ծաղկաման','Զննել',()=>say('Ծաղկաման','Տերևների մեջ ինչ-որ բան է փայլում… Արամի հեռախոսն է։',()=>patch({f:{phone:1},add:['Հեռախոս']})));
+  else flav('plantB','plantB',0,'Ծաղկաման','Ծաղկաման։ Տերևների արանքում փոշի է։');
+  flav('plantC','plantC',0,'Ծաղկաման','Արհեստական ծաղիկ է։');
+  flav('fridge','fridge',0,'Սառնարան','Նմուշների սառնարան՝ +4 °C։ Ներսում արյան նմուշներ են՝ անուններով։');
+  flav('micro','micro',0,'Մանրադիտակ','Մանրադիտակ։ Ապակու վրա արյան քսուք է, էրիթրոցիտները նորմալ են։');
+  flav('shelfL','shelfL',0,'Լաբորատոր դարակ','Ռեակտիվներ, փորձանոթներ, ձեռնոցներ։');
+  flav('chairs','chairs',0,'Աթոռներ','Սպասասրահի աթոռներ։ Մեկի վրա մոռացված թերթ կա։');
+  flav('cooler','cooler',0,'Ջրի ապարատ','Ջրի ապարատ։ Բաժակները վերջացել են։');
+  flav('counter','counter',0,'Ընդունարանի գրասեղան','Համակարգչում հիվանդների հերթն է։ Կողքին գրիչ կա՝ «Ս.» տառերով։');
+  flav('crates','crates',0,'Արկղեր',S.lvl>=6?'Արկղերի վրա գրված է՝ «Ամոքսիցիլին, խմբաքանակ 14.03»։ Ամսաթիվը ինչ-որ տեղ արդեն տեսել ես…':'Դեղերի փակ արկղեր։');
+  if(l!==3)flav('bed','bed',0,'Մահճակալ','Մաքուր մահճակալ։ Սավանը նոր է փոխված։');
+  if(l!==4&&l!==7)[22,23,25,26].forEach(x=>flav('cab'+x,'cab'+x,0,'Արխիվային պահարան',S.lvl<4?'Կողպված է։':'Հին հիվանդության պատմություններ։'));
+  if(l===7)[22,25,26].forEach(x=>flav('cab'+x,'cab'+x,0,'Արխիվային պահարան','Հին հիվանդության պատմություններ։'));
+  if(l!==7&&l!==8)[22,24,26].forEach(x=>flav('sh'+x,'sh'+x,0,'Դարակ',S.lvl<6?'Դեղատան դարակ։':'Դեղերի տուփեր, վիրակապեր, վիտամիններ։'));
+  if(l!==5)flav('safe','safe',0,'Պահարան','Կողպված պահարան։');
   S.items.forEach(i=>{if(i.h==null)item('it'+i.k,i.x,i.y,ICOL[i.n]||'#e8a93c',i.n,()=>{if(mine().length>=CAP)return toast('Պայուսակը լիքն է։ Մի բան դիր գետնին');patch({take:i.k});toast('Վերցրիր՝ '+i.n)})});
-  flav('sofa',2.5,14.15,'Բազմոց','Փափուկ բազմոց։ Բարձի տակ կոնֆետի թղթեր են։');
-  st('kitchen',6,14.15,'Սրճեփ','Սուրճ պատրաստել',()=>{patch({add:['Սուրճ']});toast('Պատրաստեցիր սուրճ')});
-  flav('lockers',8,14.15,'Պահարանիկներ','Աշխատակիցների պահարանիկներ։ Մեկի վրա գրված է «Ս. Սարոյան», այն կողպված է։ Մյուսում Արամի գլխարկն է։');
-  flav('table',4,16.2,'Սեղան','Սեղանին օրաթերթ է՝ «Կեղծ դեղերի գործ հարևան հիվանդանոցում»։');
-  flav('bench2',12,14.15,'Նստարան','Նստարան։ Ինչ-որ մեկը այստեղ գիշերել է՝ վերմակը դեռ այստեղ է։');
-  flav('vend',14.5,14.15,'Ավտոմատ','Շոկոլադի ավտոմատ։ Մետաղադրամ չունես։');
-  flav('wheel',16.5,17.2,'Սայլակ','Հաշմանդամի սայլակ։ Անիվը ճռռում է։');
-  if(!doorOpen('7')&&GATE[l]!=='7')flav('door7',17.5,15.5,'Պահեստի դուռ','Կողպված է։ Վրան գրված է՝ «Մուտքը՝ բանալի-քարտով»։');
-  flav('cratesW',20,14.15,'Արկղեր','Հին սարքավորումներ, կոտրված լամպեր։');
-  flav('stshelf',23.5,14.15,'Պահեստի դարակներ','Բինտեր, ներարկիչներ, լամպեր։');
-  flav('tank',26.5,14.15,'Թթվածնի բալոն','Թթվածնի բալոն։ Լիքն է։');
-  flav('cratesE',26,17.2,'Արկղեր',S.lvl>=6?'Դատարկ արկղեր «Ամոքսիցիլին» գրությամբ։ Ինչու՞ են դատարկ…':'Փակ արկղեր։');
-  flav('wheelW',19.5,17.2,'Սայլակ','Կոտրված սայլակ։');
-  flav('plantD',8.5,17.2,'Ծաղկաման','Ծաղկաման։ Տակը փոքրիկ բանալի է… ոչ, պարզապես մետաղադրամ է։');
+  flav('sofa','sofa',0,'Բազմոց','Փափուկ բազմոց։ Բարձի տակ կոնֆետի թղթեր են։');
+  st('kitchen','kitchen',0,'Սրճեփ','Սուրճ պատրաստել',()=>{patch({add:['Սուրճ']});toast('Պատրաստեցիր սուրճ')});
+  flav('lockers','lockers',0,'Պահարանիկներ','Աշխատակիցների պահարանիկներ։ Մեկի վրա գրված է «Ս. Սարոյան», այն կողպված է։ Մյուսում Արամի գլխարկն է։');
+  flav('table','table',0,'Սեղան','Սեղանին օրաթերթ է՝ «Կեղծ դեղերի գործ հարևան հիվանդանոցում»։');
+  flav('bench2','bench2',0,'Նստարան','Նստարան։ Ինչ-որ մեկը այստեղ գիշերել է՝ վերմակը դեռ այստեղ է։');
+  flav('vend','vend',0,'Ավտոմատ','Շոկոլադի ավտոմատ։ Մետաղադրամ չունես։');
+  flav('wheel','wheel',0,'Սայլակ','Հաշմանդամի սայլակ։ Անիվը ճռռում է։');
+  if(!doorOpen('7')&&GATE[l]!=='7')flav('door7',doorOutside('7').x,doorOutside('7').y-.2,'Պահեստի դուռ','Կողպված է։ Վրան գրված է՝ «Մուտքը՝ բանալի-քարտով»։');
+  flav('cratesW','cratesW',0,'Արկղեր','Հին սարքավորումներ, կոտրված լամպեր։');
+  flav('stshelf','stshelf',0,'Պահեստի դարակներ','Բինտեր, ներարկիչներ, լամպեր։');
+  flav('tank','tank',0,'Թթվածնի բալոն','Թթվածնի բալոն։ Լիքն է։');
+  flav('cratesE','cratesE',0,'Արկղեր',S.lvl>=6?'Դատարկ արկղեր «Ամոքսիցիլին» գրությամբ։ Ինչու՞ են դատարկ…':'Փակ արկղեր։');
+  flav('wheelW','wheelW',0,'Սայլակ','Կոտրված սայլակ։');
+  flav('plantD','plantD',0,'Ծաղկաման','Ծաղկաման։ Տակը փոքրիկ բանալի է… ոչ, պարզապես մետաղադրամ է։');
   // doctors' cabinets
   const cs=CASES[l];
   DOCS.forEach((d,di)=>{
@@ -252,15 +258,16 @@ function ents(){
     const go=()=>{if(!duty)return say(d.n+', '+d.role.toLowerCase(),cs&&cs.doc===di?'Շնորհակալ եմ օգնության համար, գործընկեր։':['Այսօր իմ հերթապահությունը չէ։','Ընդունելությունս ավարտվել է, իսկ հերթապահ կաբինետի վրա կանաչ լույս է վառվում։','Հերթապահ բժշկի դռան վերևում կանաչ լամպ կա։'][di%3]);
       ask(d.n+', '+d.role.toLowerCase(),'Հիվանդը սպասում է, իսկ ես պետք է շտապ գնամ վիրահատարան։ Կնստե՞ս իմ տեղը և կընդունես նրան։ '+(GATE[l]?'Եթե ճիշտ ախտորոշես, քեզ մի բանալի կտամ։':'Եթե ճիշտ ախտորոշես, ժամանակ կշահես։'),['Նստել բժշկի տեղը','Ոչ հիմա'],k=>{if(k===0){sitDoc(di);consult(cs,()=>{if(GATE[l]){patch({f:{cons:1},add:['Բանալի']});toast('Ստացար բանալին')}else{patch({f:{cons:1},dt:30});toast('+30 վայրկյան')}})}})};
     const away=me.seat&&me.seat.di===di;   // the player took this doctor's chair
-    npc('doc'+di,d.x0+(away?2.5:1.5),away?22.35:22.55,away?d.look:{...d.look,sit:1},d.n,'Խոսել',go);
-    st('chair'+di,d.x0+1.6,23.55,'Բժշկի գրասեղան','Նստել',go);
-    if(duty)npc('cpat'+di,d.x0+1.5,24.45,{c:NPC.pat[(di+l)%4],h:['#2a1b12','#5b3a22','#8a8a8a','#1c1512'][di],sit:1,face:'n'},cs.pt.split(',')[0],'Խոսել',()=>say(cs.pt,'«'+cs.cc+'»'));
+    const ch=seat(S,'doc'+di+'_chair'),pc=seat(S,'doc'+di+'_pchair'),dk=furnById(S,'doc'+di+'_desk');
+    if(ch)npc('doc'+di,ch.x+(away?1:0),ch.y-(away?.2:0),away?d.look:{...d.look,sit:1,faceA:ch.f},d.n,'Խոսել',go);
+    if(dk){const fp=footprint(dk);st('chair'+di,dk.x+fp.W-.4,dk.y+fp.D-.45,'Բժշկի գրասեղան','Նստել',go)}
+    if(duty&&pc)npc('cpat'+di,pc.x,pc.y,{c:NPC.pat[(di+l)%4],h:['#2a1b12','#5b3a22','#8a8a8a','#1c1512'][di],sit:1,faceA:pc.f},cs.pt.split(',')[0],'Խոսել',()=>say(cs.pt,'«'+cs.cc+'»'));
   });
-  const DS={'3':[8.4,3.7,7,3],'4':[8.4,8.7,7,8],'7':[17.4,15.7,18,15],'2':[19.4,8.7,20,8]}[GATE[l]];
-  if(DS&&!f.key)E.push({id:'gate',x:DS[0],y:DS[1],hx:DS[2]+.5,hy:DS[3]+.3,ty:'st',name:'Կողպված դուռ',verb:'Բացել',act:()=>{if(has('Բանալի')){patch({f:{key:1},rem:['Բանալի']});toast('Դուռը բացվեց')}else say('Կողպված դուռ','Կողպված է։ Ասում են՝ բանալին այսօրվա հերթապահ բժշկի մոտ է։')}});
-  flav('entr',10.5,11.6,'Մուտք','Հիվանդանոցի մուտքը։ Դրսում անձրև է գալիս, իսկ հիվանդները գալիս ու գնում են։');
-  npc('wait1',16.5,6.55,{c:'#e8c39e',h:'#3a2416',long:1,sit:1},'Այցելու','Խոսել',()=>say('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»'));
-  npc('rest1',2.5,13.6,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1},'Լիլիթ','Խոսել',()=>say('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3]));
+  const DS=GATE[l]&&doorTiles(GATE[l]).length?doorOutside(GATE[l]):null;
+  if(DS&&!f.key)E.push({id:'gate',x:DS.x,y:DS.y,hx:DS.door[0]+.5,hy:DS.door[1]+.3,ty:'st',name:'Կողպված դուռ',verb:'Բացել',act:()=>{if(has('Բանալի')){patch({f:{key:1},rem:['Բանալի']});toast('Դուռը բացվեց')}else say('Կողպված դուռ','Կողպված է։ Ասում են՝ բանալին այսօրվա հերթապահ բժշկի մոտ է։')}});
+  flav('entr',doorOutside('e','r').x,doorOutside('e','r').y-.1,'Մուտք','Հիվանդանոցի մուտքը։ Դրսում անձրև է գալիս, իսկ հիվանդները գալիս ու գնում են։');
+  (c=>c&&npc('wait1',c.x,c.y,{c:'#e8c39e',h:'#3a2416',long:1,sit:1,faceA:c.f},'Այցելու','Խոսել',()=>say('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»')))(seat(S,'chairs',1));
+  (c=>c&&npc('rest1',c.x,c.y,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1,faceA:c.f},'Լիլիթ','Խոսել',()=>say('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3])))(seat(S,'sofa',1));
   AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,a.name,'Խոսել',()=>say(a.name,'«'+a.line+'»')));
   staff.ents().forEach(s=>E.push({...s,ty:'npc',verb:'Խոսել',mark:false,act:()=>say(s.name,'«'+s.line+'»')}));
   // lab analyzer
@@ -320,7 +327,9 @@ function tapWorld(wx,wy,eid){
 }
 
 // ---------- game flow ----------
-function spawn(){const ids=Object.keys(P).sort(),i=Math.max(0,ids.indexOf(myId));me.x=12.2+(i%4)*.8;me.y=9.2+Math.floor(i/4)*.8;me.dir=1}
+// the green lamp shines over the cabinet door nearest to the doctor on duty
+function lampFor(di){const c=seat(S,'doc'+di+'_chair');if(!c)return null;let best=null,bd=1e9;for(const [x,y] of doorTiles('9')){const d=Math.hypot(x+.5-c.x,y+.5-c.y);if(d<bd){bd=d;best=[x,y]}}return best}
+function spawn(){const ids=Object.keys(P).sort(),i=Math.max(0,ids.indexOf(myId));const [sx,sy]=pin('spawn');me.x=sx+(i%4)*.8;me.y=sy+Math.floor(i/4)*.8;me.dir=1}
 function hud(){
   $('lvlT').textContent=`Մակարդակ ${S.lvl}/8 · ${LV[S.lvl].t}`;$('objT').textContent=S.done?'Մակարդակն անցած է':goal();
   const I=$('slots'),my=mine(),sig=my.map(i=>i.k).join()+'|';
@@ -399,9 +408,9 @@ function loop(now){
     if(me.goal&&!dlgOpen){const g=E.find(e=>e.id===me.goal);if(!g){me.goal=null}else if(reach(g)){me.path=null;me.goal=null;if(!S.done&&!S.fail)g.act()}else if(!me.path){me.goal=null;toast('Այնտեղ չես կարող հասնել')}}
     const cs=CASES[S.lvl],many=Object.keys(P).length>1;
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
-      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit})),
-      darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>p.x>20.5&&p.y<5&&S.items.some(i=>i.h===id&&i.n==='Լապտեր')),
-      dutyLampX:cs&&!S.f.cons?DOCS[cs.doc].dx:null},dt);
+      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
+      darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>roomAt(p.x,p.y)==='a'&&S.items.some(i=>i.h===id&&i.n==='Լապտեր'))?roomBox('a'):null,
+      dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null},dt);
     if(tapFx&&performance.now()-tapFx.t>450)tapFx=null;
   }
   requestAnimationFrame(loop);

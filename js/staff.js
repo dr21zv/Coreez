@@ -2,34 +2,46 @@
 // in models/models.json) who go about their day: sit and rest, work at equipment, chat in pairs,
 // stroll around, and (nurses) sometimes run. Purely decorative; simulated on each device.
 import {modelKeys, modelCan} from './models.js';
+import {furn, front, facing, footprint, allSeats, floorSpots, MAP, MW, MH} from './layout.js';
 
 const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2, S = 0;   // facing: S = toward the camera
-// seats (sit), work spots (stand facing equipment), chat pairs (two people facing each other)
-const SEATS = [[1.5, 13.6], [3.5, 13.6], [10.5, 1.6], [11.5, 1.6], [11.5, 13.6], [12.5, 13.6], [6.5, 19.6], [7.5, 19.6], [20.5, 19.6], [21.5, 19.6], [15.5, 6.55]]
-  .map(([x, y]) => ({x, y, f: S}));
-const WORK = {
-  doctor: [[3, 7.85, 'Անալիզների արդյունքներն եմ նայում։'], [5.5, 7.85, 'Մանրադիտակով քսուք եմ նայում։'], [9.5, 7.85, 'Տախտակին հերթապահությունն եմ ստուգում։'],
-    [6.5, 23.05, 'Ձեռքերս եմ լվանում։ Կարևոր է։'], [13.5, 23.05, 'Ձեռքերս եմ լվանում։ Կարևոր է։'], [20.5, 23.05, 'Ձեռքերս եմ լվանում։ Կարևոր է։'], [23.5, 2.85, 'Հին հիվանդության պատմություն եմ փնտրում։']],
-  nurse: [[23, 7.85, 'Դեղերն եմ հաշվում։'], [25.3, 7.85, 'Դեղատան պաշարն եմ ստուգում։'], [24, 14.85, 'Վիրակապեր եմ վերցնում պահեստից։'], [5.6, 14.8, 'Սուրճ եմ պատրաստում, կուզե՞ս։'],
-    [14.6, 7.35, 'Հիվանդների հերթն եմ գրանցում։'], [20.3, 14.85, 'Արկղերն եմ դասավորում։'], [3, 7.85, 'Նմուշներն եմ տանում լաբորատորիա։']],
+// Where staff can go is worked out from the floor plan, so it follows whatever the editor makes:
+// seats = benches/sofas/chair rows; work spots = in front of equipment; chat pairs = two free
+// corridor tiles side by side; strolling = any corridor/reception tile.
+const WORK_KINDS = {
+  doctor: {ana: 'Անալիզների արդյունքներն եմ նայում։', micro: 'Մանրադիտակով քսուք եմ նայում։', board: 'Տախտակին հերթապահությունն եմ ստուգում։', sink: 'Ձեռքերս եմ լվանում։ Կարևոր է։',
+    cab: 'Հին հիվանդության պատմություն եմ փնտրում։', bookcase: 'Տեղեկատու եմ փնտրում։', shelfL: 'Ռեակտիվներն եմ ստուգում։'},
+  nurse: {shelf: 'Դեղերն եմ հաշվում։', stshelf: 'Վիրակապեր եմ վերցնում պահեստից։', kitchen: 'Սուրճ եմ պատրաստում, կուզե՞ս։', counter: 'Հիվանդների հերթն եմ գրանցում։',
+    crates: 'Արկղերն եմ դասավորում։', medcab: 'Դեղերի պահարանն եմ լրացնում։', fridge: 'Նմուշներն եմ դնում սառնարան։'},
 };
-const CHATS = [[[15.1, 3.3, E], [16.0, 3.3, W]], [[9.4, 20.3, E], [10.3, 20.3, W]], [[13.2, 15.6, E], [14.1, 15.6, W]], [[20.6, 20.3, E], [21.5, 20.3, W]]];
-const WALK = [[9.5, 10.8], [16.5, 8.4], [12.4, 14.3], [15.2, 14.6], [4.5, 20.3], [11.5, 20.2], [18.5, 20.3], [23.5, 20.2], [13.5, 3], [4, 3.2], [18.5, 2.8], [14, 16.5]];
 const LINES = {
   doctor: ['Բարև, գործընկեր։ Ծանր հերթափոխ է։', 'Պրոֆեսոր Մելքոնյանը երեկ ինչ-որ բան էր փնտրում արխիվում։', 'Վերջերս հակաբիոտիկները կարծես չեն աշխատում…', 'Մի մոռացիր ձեռքերդ լվանալ։'],
   nurse: ['Բարև։ Եթե ինչ-որ բան պետք լինի, ասա։', 'Դեղատանը ինչ-որ բան այն չէ, պաշարը չի համընկնում մատյանի հետ։', 'Գիշերը ծառայողական մուտքի մոտ մեքենա էր կանգնած։', 'Այսօր շատ հիվանդներ կան, վազում եմ։'],
 };
 const NAMES = {doctor: ['Դոկտոր Ավետիսյան', 'Դոկտոր Սահակյան', 'Դոկտոր Վարդանյան'], nurse: ['Բուժքույր Գայանե', 'Բուժքույր Սիրանուշ', 'Բուժքույր Աստղիկ', 'Բուժքույր Ռիմա']};
-const START = [[13.5, 2.7], [4.5, 20.3], [22.5, 20.3], [12.5, 15.5], [15.5, 9.5], [2.5, 16.5], [24.5, 16.5]];
+export function createStaff(findPath, getS, solid) {
+  const reserved = new Set(['chairs:1', 'sofa:1']);   // story people sit there
+  let SEATS = [], WORK = {doctor: [], nurse: []}, CHATS = [], WALK = [];
+  function survey() {
+    const S = getS();
+    SEATS = allSeats(S).filter(s => !reserved.has(s.fid + ':' + s.i)).map(s => ({x: s.x, y: s.y, f: s.f}));
+    for (const role of ['doctor', 'nurse']) WORK[role] = furn(S).filter(o => WORK_KINDS[role][o.k]).map(o => {
+      const a = front(S, o); return a && {x: a.x, y: a.y, f: facing(o) + Math.PI, say: WORK_KINDS[role][o.k]};
+    }).filter(a => a && !solid(Math.floor(a.x), Math.floor(a.y)));
+    CHATS = [];
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW - 1; x++)
+      if ('ckhr'.includes(MAP[y][x]) && MAP[y][x] === MAP[y][x + 1] && !solid(x, y) && !solid(x + 1, y) && (x + y) % 5 === 0)
+        CHATS.push([[x + .6, y + .7, E], [x + 1.4, y + .7, W]]);
+    WALK = floorSpots('crhks').filter(([x, y]) => !solid(Math.floor(x), Math.floor(y)));
+  }
 
-export function createStaff(findPath) {
   let agents = [];
   const taken = new Set();
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
   function init() {
-    agents = []; taken.clear();
+    agents = []; taken.clear(); survey();
     const roster = [];
     for (const role of ['doctor', 'nurse']) {
       const keys = modelKeys(role);
@@ -37,8 +49,8 @@ export function createStaff(findPath) {
     }
     modelKeys('staff').forEach((key, i) => roster.push({role: 'nurse', key, name: 'Աշխատակից ' + (i + 1)}));
     roster.forEach((r, i) => {
-      const [x, y] = START[i % START.length];
-      agents.push({...r, id: 'staff' + i, x: x + (i >= START.length ? .4 : 0), y, path: null, anim: 'idle', face: null,
+      const [x, y] = WALK.length ? WALK[(i * 7919) % WALK.length] : [13.5, 2.7];
+      agents.push({...r, id: 'staff' + i, x, y, path: null, anim: 'idle', face: null,
         task: null, t: rnd(.5, 3), line: pick(LINES[r.role]), run: modelCan(r.key, 'run')});
     });
   }
@@ -64,10 +76,11 @@ export function createStaff(findPath) {
         const spot = pick(s);
         if (goTo(a, spot.x, spot.y)) { claim(spot); a.task = {k: 'sit', spot, f: spot.f, dur: rnd(12, 25)}; return; }
       } else if (r < .55) {                                    // work at a station
-        const list = WORK[a.role].map(([x, y, say]) => ({x, y, say})).filter(free); if (!list.length) continue;
+        const list = WORK[a.role].filter(free); if (!list.length) continue;
         const spot = pick(list);
-        if (goTo(a, spot.x, spot.y)) { claim(spot); a.task = {k: 'work', spot, f: N, dur: rnd(8, 16)}; a.line = spot.say; return; }
+        if (goTo(a, spot.x, spot.y)) { claim(spot); a.task = {k: 'work', spot, f: spot.f, dur: rnd(8, 16)}; a.line = spot.say; return; }
       } else if (r < .72) {                                    // chat with a colleague who is just strolling
+        if (!CHATS.length) continue;
         const pair = pick(CHATS);
         const [A, B] = pair.map(([x, y, f]) => ({x, y, f}));
         const mate = agents.find(o => o !== a && (!o.task || o.task.k === 'stroll') && !o.sitting);
@@ -80,6 +93,7 @@ export function createStaff(findPath) {
           a.line = mate.line = 'Մի րոպե, զրուցում ենք դեպքի մասին։'; return;
         }
       } else {                                                 // stroll (nurses sometimes hurry)
+        if (!WALK.length) continue;
         const [x, y] = pick(WALK);
         const run = a.run && Math.random() < .3;
         if (goTo(a, x, y, run)) { a.task = {k: 'stroll', dur: rnd(1.5, 4)}; if (run) a.line = 'Շտապում եմ, հիվանդի վիճակը վատացել է։'; return; }

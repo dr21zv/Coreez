@@ -1,58 +1,7 @@
 // Static game data: map, levels, cases, dialogue text.
 export const CH=[["sargis","Սարգիս"],["armen","Արմեն"],["vardan","Վարդան"],["mariam","Մարիամ"],["nare","Նարե"],["lusine","Լուսինե"],["hambardzum","Համբարձում"],["zaven","Զավեն"]].map(([id,n])=>({id,n}));
-export const MAP=[
-'############################',
-'#oooooo#cccccccccccc#aaaaaa#',
-'#oooooo#cccccccccccc#aaaaaa#',
-'#oooooo3cccccccccccc1aaaaaa#',
-'#oooooo#cccccccccccc#aaaaaa#',
-'##########cccccccc##########',
-'#llllll#rrrrrrrrrrrr#pppppp#',
-'#llllll#rrrrrrrrrrrr#pppppp#',
-'#llllll4rrrrrrrrrrrr2pppppp#',
-'#llllll#rrrrrrrrrrrr#pppppp#',
-'#llllll#rrrrrrrrrrrr#pppppp#',
-'#llllll#rrrrrrrrrrrr#pppppp#',
-'##########e##5##############',
-'#ssssssss#hhhhhhhh#wwwwwwww#',
-'#ssssssss#hhhhhhhh#wwwwwwww#',
-'#ssssssss6hhhhhhhh7wwwwwwww#',
-'#ssssssss#hhhhhhhh#wwwwwwww#',
-'#ssssssss#hhhhhhhh#wwwwwwww#',
-'#############8##############',
-'#kkkkkkkkkkkkkkkkkkkkkkkkkk#',
-'#kkkkkkkkkkkkkkkkkkkkkkkkkk#',
-'####9######9######9#####9###',
-'#qqqqqq#uuuuuu#vvvvvv#xxxxx#',
-'#qqqqqq#uuuuuu#vvvvvv#xxxxx#',
-'#qqqqqq#uuuuuu#vvvvvv#xxxxx#',
-'############################'];
-export const MW=28,MH=26;
-export const FLOOR={o:'#e6d3b3',c:'#e3dccd',a:'#d9ccb4',l:'#d6e8e6',r:'#efe4d1',p:'#e2deee','1':'#d9ccb4','2':'#e2deee','3':'#e3dccd','4':'#e3dccd',s:'#ecd6c4',h:'#e3dccd',w:'#dcd5c4','5':'#e3dccd','6':'#e3dccd','7':'#dcd5c4','8':'#e3dccd','9':'#e9e4da',e:'#efe4d1',k:'#e9e4da',q:'#e4eef0',u:'#f0e2e2',v:'#e8f0dc',x:'#f1e4ee'};
-export const LABELS=[['Աշխատասենյակ',1.2,4.45],['Միջանցք',9.2,4.45],['Արխիվ',21.2,4.45],['Լաբորատորիա',1.2,11.45],['Ընդունարան',9.8,11.45],['Դեղատուն',21.2,11.45],['Հանգստի սենյակ',1.2,17.45],['Ներքևի միջանցք',10.2,17.45],['Պահեստ',19.2,17.45],['Կաբինետների միջանցք',1.2,20.45],['Թերապևտ',1.2,24.45],['Սրտաբան',8.2,24.45],['Մանկաբույժ',15.2,24.45],['Գինեկոլոգ',22.2,24.45]];
-// Doctor's cabinet (x0 = left tile; the door is at x0+3, and that column stays free to walk in).
-// Doctor sits at x0+1 row 22 facing the camera; the patient sits across the desk at x0+1 row 24.
-function cabinet(x0){
-  const wide=x0!==22;
-  return [
-    {x:x0,y:22,w:1,k:'bookcase'},{x:x0+1,y:22,w:1,k:'dchair'},{x:x0,y:23,w:2,k:'cdesk'},
-    {x:x0+1,y:24,w:1,k:'pchair'},{x:x0,y:24,w:1,k:'medcab'},{x:x0+4,y:22,w:1,d:2,k:'couch'},
-    ...(wide?[{x:x0+5,y:22,w:1,k:'sink'},{x:x0+5,y:24,w:1,k:'plant'}]:[{x:x0+4,y:24,w:1,k:'plant'}])];
-}
-export function furn(S){
-  const wx=(S.lvl>1||S.f.moved)?6:5;
-  return [
-    {x:2,y:1,w:2,k:'desk'},{x:wx,y:1,w:1,k:'ward'},{x:8,y:1,w:1,k:'plant'},{x:19,y:1,w:1,k:'plant'},
-    {x:22,y:1,w:1,k:'cab'},{x:23,y:1,w:1,k:'cab'},{x:25,y:1,w:1,k:'cab'},{x:26,y:1,w:1,k:'cab'},
-    {x:2,y:6,w:2,k:'ana'},{x:5,y:6,w:1,k:'micro'},{x:1,y:11,w:2,k:'shelfL'},
-    {x:12,y:6,w:3,k:'counter'},{x:9,y:6,w:1,k:'board'},{x:17,y:10,w:2,k:'bed'},{x:8,y:11,w:1,k:'plant'},
-    {x:22,y:6,w:1,k:'shelf'},{x:24,y:6,w:1,k:'shelf'},{x:26,y:6,w:1,k:'shelf'},{x:26,y:9,w:1,k:'safe'},
-    {x:1,y:1,w:1,k:'coat'},{x:6,y:4,w:1,k:'bin'},{x:10,y:1,w:2,k:'bench'},{x:16,y:1,w:1,k:'poster'},{x:17,y:1,w:1,k:'ext'},{x:6,y:6,w:1,k:'fridge'},{x:15,y:6,w:2,k:'chairs'},{x:19,y:6,w:1,k:'cooler'},{x:21,y:11,w:2,k:'crates'},
-    {x:1,y:13,w:3,k:'sofa'},{x:5,y:13,w:2,k:'kitchen'},{x:7,y:13,w:2,k:'lockers'},{x:3,y:15,w:2,k:'table'},{x:8,y:17,w:1,k:'plant'},
-    {x:11,y:13,w:2,k:'bench'},{x:14,y:13,w:1,k:'vend'},{x:16,y:17,w:1,k:'wheel'},
-    {x:19,y:13,w:2,k:'crates'},{x:22,y:13,w:3,k:'stshelf'},{x:26,y:13,w:1,k:'tank'},{x:25,y:17,w:2,k:'crates'},{x:19,y:17,w:1,k:'wheel'},
-    ...[1,8,15,22].flatMap(cabinet),{x:6,y:19,w:2,k:'bench'},{x:20,y:19,w:2,k:'bench'}];
-}
+// map, rooms, furniture and story positions now live in layout.js (editable with editor.html)
+export {MAP,MW,MH,FLOOR,LABELS,furn} from './layout.js';
 export const FH={bookcase:1.25,dchair:.95,cdesk:.42,pchair:.85,medcab:1.15,couch:.4,sink:.55,desk:.42,ward:1.25,plant:.75,cab:.95,ana:.8,micro:.55,shelfL:.9,counter:.5,board:1.05,bed:.3,shelf:1.15,safe:.75,coat:1.2,bin:.45,bench:.35,poster:.95,ext:.6,fridge:1.1,chairs:.45,cooler:.9,crates:.6,sofa:.5,kitchen:.7,lockers:1.2,table:.45,vend:1.15,wheel:.55,stshelf:1.1,tank:.95};
 export const FC={bookcase:['#8a5a36','#6a4127'],dchair:['#2f3e5c','#22304a'],cdesk:['#c9a26e','#a07c4a'],pchair:['#5f9a8e','#467a70'],medcab:['#f2f4f5','#cfd6d9'],couch:['#9cc3df','#e8e2d4'],sink:['#e9eef0','#b8c4c8'],desk:['#a5784f','#7d5636'],ward:['#8a5a36','#6a4127'],plant:['#5f9a5e','#8a5a36'],cab:['#9aa3a6','#717a7d'],ana:['#e9eef0','#b8c4c8'],micro:['#dfe6e8','#8d999d'],shelfL:['#c9d6d4','#93a8a5'],counter:['#c79a6b','#9c7048'],board:['#3f6b52','#6a4a33'],bed:['#ffffff','#9cc3df'],shelf:['#d7c9ea','#a596bf'],safe:['#7d8589','#5b6266'],coat:['#6a4127','#4a2c1a'],bin:['#8d999d','#6c777b'],bench:['#a5784f','#7d5636'],poster:['#5b4536','#f7f4ee'],ext:['#d8322e','#a82520'],fridge:['#f2f4f5','#cfd6d9'],chairs:['#5f9a8e','#467a70'],cooler:['#dbe9f2','#a9c3d3'],crates:['#c9a26e','#a07c4a'],sofa:['#b85c4a','#8f4436'],kitchen:['#dcd3c3','#a99d88'],lockers:['#7f9aa8','#5d7682'],table:['#b88a5c','#8d6640'],vend:['#d8322e','#9e1f1b'],wheel:['#5a5f63','#3a3e41'],stshelf:['#a99d88','#857a66'],tank:['#5f9ae8','#3f78c4']};
 export const GATE={1:'3',3:'4',4:'7',5:'4',6:'4',7:'2'};
@@ -80,9 +29,6 @@ export const CASES={
  8:{doc:2,pt:'Էլեն, 2 տ.',cc:'Մայրիկը․ «Գիշերը արթնացավ, հազը հաչոցի է նման, ձայնը խռպոտ է, շնչելիս սուլում է»։',inv:[['Շնչառության լսում','Ներշնչման ժամանակ աղմուկ (ստրիդոր)'],['Ջերմություն','37,9 °C'],['Անամնեզ','Օտար մարմին չի կուլ տվել, երեկ քթահոսություն է ունեցել']],dx:['Կեղծ կռուպ (սուր ստենոզող լարինգոտրախեիտ)','Բրոնխիալ ասթմա','Օտար մարմին','Թոքաբորբ'],ok:'Էլենի շնչառությունը հանգստանում է։ Մայրիկը շնորհակալություն է հայտնում։'}};
 export const STAFFL=['Շտապում եմ վիրահատարան, ներողություն։','Երրորդ հերթափոխն եմ անընդմեջ…','Պրոֆեսորին երեկ երեկոյան տեսել եմ արխիվի մոտ։','Լաբորատորիայի անալիզատորը նորից տաքանում է։','Դեղատան մատյանը ինչ-որ մեկը նորից անկարգ է թողել։','Բարի օր, գործընկեր։'];
 export const AMBL=['Երեք ժամ է՝ հերթում եմ…','Սրտաբանի կաբինետը ո՞ւր է։','Ասում են՝ պրոֆեսորն անհետացել է, ճի՞շտ է։','Գիշերը ծառայողական մուտքի մոտ մեքենա էի տեսել…','Բժիշկ, ներեցեք, դեղատունը բաց է՞։','Այս հիվանդանոցում դեղերն ինչ-որ չեն օգնում…'];
-export const AMBSP=[[9.5,10.8],[16.5,7.4],[12.4,14.3],[15.2,14.6],[4.5,20.3],[11.5,20.2],[18.5,20.3],[23.5,20.2],[10.5,11.7],[3,23.3],[10,23.3],[17,23.3]];
 export const NPC={nurse:{c:'#f7f4ee',h:'#4a2a1a',cap:'nurse',long:1},guard:{c:'#2f3e5c',h:'#1c1512',cap:'guard'},aram:{c:'#4f8a6e',h:'#2a1b12'},pat:['#9cc3df','#a9d1c2','#c9b6de','#e8c39e']};
 export const TRI=[['Արտակ, 58 տ.','Կրծքում ճնշող ցավ, սառը քրտինք, գունատ է։',0,2],['Լիլիթ, 34 տ.','Ոտքը ոլորել է, այտուցված է, բայց վիճակը կայուն է։',1],['Գոռ, 25 տ.','Մատը կտրել է դանակով, արյունն արդեն կանգնել է։',2],['Սոնա, 67 տ.','Չի կարողանում շնչել, շուրթերը կապտել են։',0,5],['Էրիկ, 41 տ.','3 օր ջերմություն 39 °C, հազ, բայց շնչում է նորմալ։',1],['Անի, 29 տ.','Եկել է դեղատոմսը երկարացնելու։',2],['Վահե, 22 տ.','Ավտովթար, ազդրից առատ արյունահոսում է։',0,8],['Ռուզան, 50 տ.','6 ժամ է՝ որովայնը ցավում է, մեկ անգամ փսխել է։',1]];
-export const TPOS=[[9.4,8.4],[11,10.7],[12.4,8.6],[14.3,10.7],[15.6,8.4],[16.4,10.7],[18.5,8.8],[9.6,10.8]];
 export const INJ=[['Կարեն','Ցավազրկող'],['Մարո','Վիրակապ'],['Դավիթ','lab'],['Հասմիկ','Ցավազրկող'],['Ալեն','lab'],['Նունե','Վիրակապ']];
-export const IPOS=[[9.5,8.4],[11.4,10.7],[13.6,8.5],[15.4,10.7],[16.7,8.4],[19.1,10.7]];
