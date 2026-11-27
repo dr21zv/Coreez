@@ -5,6 +5,8 @@ import {iconURL} from './icons.js';
 import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
 import {loadModels,modelKeys} from './models.js';
+import {createStaff} from './staff.js';
+const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty));
 
 const $=id=>document.getElementById(id);
 // ---------- map collision ----------
@@ -84,12 +86,13 @@ function consult(c,onOk){
 let AMB=[];
 // background people: visitors (simple figures, or 3D models with "role":"visitor")
 // and hospital staff (3D models with "role":"staff" in models/models.json)
+// background visitors (simple figures, or 3D models with "role":"visitor"); staff live in staff.js
 function ambInit(){
-  const vm=modelKeys('visitor'),sm=modelKeys('staff');
+  const vm=modelKeys('visitor');
   AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:10.5,y:11.7,name:'Այցելու',lines:AMBL,
     look:vm.length?{model:vm[i%vm.length]}:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},
     path:null,wait:i*2.2+.5,line:AMBL[i]}));
-  sm.forEach((k,i)=>AMB.push({id:'staff'+i,x:[13.5,4.5,22.5,12.5][i%4],y:[2.7,20.3,20.3,15.5][i%4],name:'Աշխատակից',lines:STAFFL,look:{model:k},path:null,wait:i*1.5+.3,line:STAFFL[i%STAFFL.length]}));
+  staff.init();
 }
 function ambStep(dt){AMB.forEach(a=>{
   if(a.wait>0){a.wait-=dt;return}
@@ -259,6 +262,7 @@ function ents(){
   npc('wait1',16.5,6.55,{c:'#e8c39e',h:'#3a2416',long:1,sit:1},'Այցելու','Խոսել',()=>say('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»'));
   npc('rest1',2.5,13.6,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1},'Լիլիթ','Խոսել',()=>say('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3]));
   AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,a.name,'Խոսել',()=>say(a.name,'«'+a.line+'»')));
+  staff.ents().forEach(s=>E.push({...s,ty:'npc',verb:'Խոսել',mark:false,act:()=>say(s.name,'«'+s.line+'»')}));
   // lab analyzer
   st('ana',3,7.15,'Անալիզատոր','Անալիզ անել',()=>{
     if(l===3){if(!f.ex)return say('Անալիզատոր','Նմուշ չկա։ Նախ զննիր հիվանդին։');if(!f.lab&&!has('Տիգրանի նմուշ'))return say('Անալիզատոր','Քո պայուսակում նմուշ չկա։ Ո՞ւմ մոտ է այն։');if(f.lab)return say('Արդյունք','Գլյուկոզ՝ 28 մմոլ/լ (նորմա՝ 3,9–5,5)։ Կետոններ մեզում՝ +++։');
@@ -292,7 +296,7 @@ cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
 let nearE=null;
 function act(){if(nearE&&!dlgOpen&&!S.done&&!S.fail)nearE.act()}
 const reach=e=>Math.hypot(e.x-me.x,(e.y-me.y)*1.2)<1.3;
-function pickAt(wx,wy){let best=null,bd=9;ents().forEach(e=>{const cx=e.hx??e.x,cy=e.hy??(e.ty==='st'?e.y-.45:e.y),r=e.ty==='st'?.7:.6,d=Math.hypot(wx-cx,wy-cy);if(d<r&&d<bd){bd=d;best=e}});return best}
+function pickAt(wx,wy){let best=null,bd=9;ents().forEach(e=>{const cx=e.hx??e.x,cy=e.hy??(e.ty==='st'?e.y-.45:e.y),r=e.ty==='st'?.7:.6,d=Math.hypot(wx-cx,wy-cy)+(e.bg?.3:0);if(d<r&&d<bd){bd=d;best=e}});return best}
 const findPath=(tx,ty)=>findPathFrom(me.x,me.y,tx,ty);
 function findPathFrom(fx,fy,tx,ty){
   const ok=(x,y)=>!solidAt(x,y),sx=Math.floor(fx),sy=Math.floor(fy-.1);let gx=Math.floor(tx),gy=Math.floor(ty);
@@ -389,9 +393,9 @@ function loop(now){
       if(me.path&&Math.hypot(me.x-ox,me.y-oy)<sp*.2){me.stuck=(me.stuck||0)+dt;if(me.stuck>.6){me.path=null;me.stuck=0}}else me.stuck=0;
       if(Math.abs(vx)>.1)me.dir=vx>0?1:-1;me.an+=dt}
     Object.values(P).forEach(p=>{if(p!==me&&p.tx!=null){p.x+=(p.tx-p.x)*.3;p.y+=(p.ty-p.y)*.3;p.an=(p.an||0)+dt}});
-    if(!dlgOpen)ambStep(dt);
+    if(!dlgOpen){ambStep(dt);staff.step(dt)}
     const E=ents();nearE=null;let bd=1.3;
-    E.forEach(e=>{const d=Math.hypot(e.x-me.x,(e.y-me.y)*1.2);if(d<bd){bd=d;nearE=e}});
+    E.forEach(e=>{const d=Math.hypot(e.x-me.x,(e.y-me.y)*1.2)+(e.bg?.5:0);if(d<bd){bd=d;nearE=e}});
     if(me.goal&&!dlgOpen){const g=E.find(e=>e.id===me.goal);if(!g){me.goal=null}else if(reach(g)){me.path=null;me.goal=null;if(!S.done&&!S.fail)g.act()}else if(!me.path){me.goal=null;toast('Այնտեղ չես կարող հասնել')}}
     const cs=CASES[S.lvl],many=Object.keys(P).length>1;
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
@@ -453,6 +457,6 @@ function renderLvls(){const L=$('lvls');L.innerHTML='';for(let i=1;i<=8;i++){con
 soloL=unl;renderLvls();
 $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
-window.K5={CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
+window.K5={staff,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
 loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}).finally(()=>{$('loading').hidden=true});

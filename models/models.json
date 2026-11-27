@@ -78,5 +78,38 @@
       "walk": "Walking",
       "talk": "Talking"
     }
+  },
+  "doctor": {
+    "file": "doctor.glb",
+    "height": 1.62,
+    "rotY": 0,
+    "role": "doctor",
+    "anims": {
+      "idle": "Talking",
+      "walk": "walking",
+      "talk": "Talking",
+      "sit": {
+        "clip": "stand_to_sit",
+        "once": true
+      },
+      "standup": "sit_to_stand"
+    }
+  },
+  "nurse": {
+    "file": "nurse.glb",
+    "height": 1.55,
+    "rotY": 0,
+    "role": "nurse",
+    "anims": {
+      "idle": "standing_idle",
+      "walk": "Walking",
+      "talk": "standing_idle",
+      "run": "fast_run",
+      "sit": {
+        "clip": "sitting_down",
+        "once": true
+      },
+      "standup": "sit_to_stand"
+    }
   }
 }

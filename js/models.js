@@ -51,10 +51,16 @@ function lockRoot(scene, clips) {
 // keys of loaded models with a given "role" in models.json (e.g. "staff", "visitor")
 export const modelKeys = role => Object.keys(loaded).filter(k => loaded[k].cfg.role === role);
 
+// can this model play a given state with a real clip? (e.g. 'run', 'standup', 'sit')
+export const modelCan = (key, state) => { const m = loaded[key]; const c = m && findClip(m.clips, m.cfg, state); return !!(c && c.duration > .1); };
+
 export const hasModel = key => !!loaded[key];
 
+// cfg.anims[name] is a clip name, or {"clip": "...", "once": true} for clips that play once and hold
+// their last frame (e.g. "stand_to_sit" used as the "sit" state)
 function findClip(clips, cfg, name) {
-  const want = cfg.anims && cfg.anims[name];
+  let want = cfg.anims && cfg.anims[name];
+  if (want && typeof want === 'object') want = want.clip;
   if (want) { const c = clips.find(c => c.name === want); if (c) return c; }
   return clips.find(c => DEFAULT_ANIMS[name] && DEFAULT_ANIMS[name].test(c.name)) || null;
 }
@@ -79,10 +85,14 @@ export function makeModel(key) {
   obj.add(inner);
   const mixer = new THREE.AnimationMixer(inner);
   const actions = {};
-  for (const n of ['idle', 'walk', 'talk', 'run', 'sit']) {
+  for (const n of ['idle', 'walk', 'talk', 'run', 'sit', 'standup']) {
     const c = findClip(m.clips, cfg, n);
     // a clip of one frame is just a pose (often the T-pose), not an animation
-    if (c && c.duration > .1) actions[n] = mixer.clipAction(c);
+    if (c && c.duration > .1) {
+      const a = actions[n] = mixer.clipAction(c);
+      const w = cfg.anims && cfg.anims[n];
+      if ((w && w.once) || n === 'standup') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    }
   }
   if (!actions.idle) actions.idle = actions.talk || actions.walk || (m.clips[0] && mixer.clipAction(m.clips[0]));
   // Sitting without a "Sitting" clip: bend hips and knees by hand on top of the talk/idle clip.
@@ -99,14 +109,23 @@ export function makeModel(key) {
   }
   const bindQ = canSit ? [...legs, ...knees].map(o => o.quaternion.clone()) : [];
   const qx = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
-  let cur = null, state = 'idle';
-  const setState = name => {
-    state = name;
-    const a = actions[name] || (name === 'sit' ? actions.talk || actions.idle : actions.idle);
+  let cur = null, state = 'idle', pending = null;
+  const play = name => {
+    const a = actions[name] || (name === 'sit' ? actions.talk || actions.idle : name === 'run' ? actions.walk : actions.idle);
     if (!a || a === cur) return;
-    a.reset().fadeIn(.2).play();
-    if (cur) cur.fadeOut(.2);
+    a.reset().fadeIn(.25).play();
+    if (cur) cur.fadeOut(.25);
     cur = a;
+  };
+  // getting up from a chair plays the "standup" clip first, then whatever was asked for
+  mixer.addEventListener('finished', e => { if (e.action === actions.standup && pending) { const p = pending; pending = null; play(p); } });
+  const setState = name => {
+    if (name === state) return;
+    const wasSit = state === 'sit';
+    state = name;
+    if (wasSit && actions.standup && actions.sit) { pending = name; play('standup'); return; }
+    if (cur === actions.standup && pending) { pending = name; return; }
+    play(name);
   };
   const update = dt => {
     mixer.update(dt);

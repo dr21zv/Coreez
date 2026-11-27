@@ -442,9 +442,10 @@ export function createRenderer(canvas) {
         });
         const moving = r.prev && Math.hypot(e.x - r.prev[0], e.y - r.prev[1]) > .001;
         if (moving) r.obj.rotation.y = Math.atan2(e.x - r.prev[0], e.y - r.prev[1]);
+        else if (e.face != null) { const d = ((e.face - r.obj.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; r.obj.rotation.y += d * Math.min(1, dt * 8); }
         r.prev = [e.x, e.y];
         r.obj.position.set(e.x, 0, e.y);
-        if (r.model) { r.model.setState(moving ? 'walk' : r.sit ? 'sit' : 'idle'); r.model.update(dt); }
+        if (r.model) { r.model.setState(e.anim || (moving ? 'walk' : r.sit ? 'sit' : 'idle')); r.model.update(dt); }
         else if (!r.sit && !r.lie) {
           const sw = moving ? Math.sin(now * 10) * .5 : 0;
           r.legL.hip.rotation.x = sw; r.legR.hip.rotation.x = -sw;
@@ -454,7 +455,7 @@ export function createRenderer(canvas) {
         } else if (r.sit) r.body.position.y = Math.sin(now * 2 + e.x) * .006;
         r.mark.visible = !!e.mark; r.mark.position.y = (r.lie ? 1.1 : r.sit ? 1.45 : 1.75) + Math.sin(now * 4) * .05;
         r.hit.scale.set(1, 1.5, 1); r.hit.position.set(e.x, .75, e.y);
-        r.hit.userData.eid = e.id;
+        r.hit.userData.eid = e.id; r.hit.userData.bg = !!e.bg;
       } else if (e.ty === 'item') {
         const r = record('i:' + e.id, () => {
           const g = new THREE.Group(); blob(g, .55);
@@ -542,7 +543,8 @@ export function createRenderer(canvas) {
     ndc.set((clientX - r.left) / r.width * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(hitG.children, false);
-    const eid = hits.length ? hits[0].object.userData.eid : null;
+    const h = hits.find(h => !h.object.userData.bg) || hits[0];   // background people never hide real targets
+    const eid = h ? h.object.userData.eid : null;
     ray.ray.intersectPlane(ground, hitP);
     return {eid, wx: hitP.x, wy: hitP.z};
   }
