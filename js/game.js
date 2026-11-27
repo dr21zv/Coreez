@@ -6,6 +6,7 @@ import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
 import {loadModels,modelKeys,loadFurniture} from './models.js';
 import {createStaff} from './staff.js';
+import {loadVoice,speak,stop as stopVoice,isMuted,setMuted} from './voice.js';
 import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
 await loadLayout();   // the floor plan (layout/hospital.json if present) must be known before anything is built
 const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),()=>S,(x,y)=>solidAt(x,y));
@@ -41,17 +42,36 @@ function patch(p){p.by=myId;p.at=[+me.x.toFixed(2),+me.y.toFixed(2)];apply(p);if
 const mine=()=>S.items.filter(i=>i.h===myId),has=x=>S.items.some(i=>i.h===myId&&i.n===x);
 
 // ---------- dialogs ----------
-let dlgOpen=false;const dlg=$('dlg');
-function openD(who,text,opts,extra){
+// Dialogs: a speaker badge, the text, and either numbered choices or "tap anywhere to continue".
+// Plain descriptions of things use note(): a caption that does not stop the game.
+let dlgOpen=false,dlgNext=null;const dlg=$('dlg');
+const spkColor=w=>{let h=0;for(const c of w)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 38% 38%)`};
+function openD(who,text,opts,extra,onNext){
+  hideCap();
   dlgOpen=true;dlg.hidden=false;$('dWho').textContent=who;$('dTxt').textContent=text;
+  const av=$('dAv');av.textContent=(who.trim()[0]||'?').toUpperCase();av.style.background=spkColor(who.split(/[,·]/)[0].trim());
   const X=$('dX');X.innerHTML='';if(extra)extra(X);
   const O=$('dOpts');O.innerHTML='';
-  opts.forEach(o=>{const b=document.createElement('button');b.textContent=o.t;if(o.pri)b.className='pri';b.onclick=o.fn;O.appendChild(b)});
-  setTimeout(()=>{const f=dlg.querySelector('input,button');f&&f.focus()},30);
+  opts.forEach((o,i)=>{const b=document.createElement('button');if(o.pri)b.className='pri';const n=document.createElement('span');n.className='num';n.textContent=i+1;b.append(n,o.t);b.onclick=o.fn;O.appendChild(b)});
+  dlgNext=onNext||null;dlg.classList.toggle('tap',!!onNext);$('dMore').hidden=!onNext;
+  speak(text);
+  setTimeout(()=>{const f=dlg.querySelector('input')||(onNext?$('dMore'):dlg.querySelector('#dOpts button'));f&&f.focus()},30);
 }
-function closeD(){dlgOpen=false;dlg.hidden=true}
-function say(who,text,then){openD(who,text,[{t:'Լավ',pri:1,fn:()=>{closeD();then&&then()}}])}
+function closeD(){dlgOpen=false;dlg.hidden=true;dlgNext=null;stopVoice()}
+function say(who,text,then){openD(who,text,[],null,()=>{closeD();then&&then()})}
 function ask(who,text,opts,cb){openD(who,text,opts.map((t,i)=>({t,fn:()=>{closeD();cb(i)}})))}
+const next=()=>{if(dlgNext)dlgNext()};
+$('dMore').onclick=next;
+dlg.addEventListener('click',e=>{if(dlgNext&&!e.target.closest('button,input'))next()});
+// captions: who + what, fades by itself (or when the recording ends); tap to dismiss
+let capT;
+function note(who,text){
+  $('cWho').textContent=who;$('cTxt').textContent=text;$('cap').classList.add('on');clearTimeout(capT);
+  const t=Math.max(3500,text.length*70);
+  capT=setTimeout(hideCap,speak(text,()=>{clearTimeout(capT);capT=setTimeout(hideCap,900)})?t*3:t);
+}
+function hideCap(){clearTimeout(capT);$('cap').classList.remove('on')}
+$('cap').onclick=hideCap;
 function multi(who,text,opts,ok,cb){
   const sel=new Set();
   openD(who,text,[{t:'Անցկացնել',pri:1,fn:()=>{closeD();cb(sel.size===ok.length&&ok.every(i=>sel.has(i)))}},{t:'Փակել',fn:closeD}],X=>{
@@ -214,7 +234,7 @@ function ents(){
       },!f['s'+i]||has(lab?'Արդյունք '+(i+1):need));});
     [[22,'Ցավազրկող'],[24,'Վիրակապ']].forEach(([x,t])=>st('sh'+x,'sh'+x,0,'Դարակ՝ '+t.toLowerCase(),'Վերցնել',()=>{patch({add:[t]});toast('Վերցրիր՝ '+t.toLowerCase())}));
   }
-  const flav=(id,x,y,name,txt)=>st(id,x,y,name,'Զննել',()=>say(name,txt));
+  const flav=(id,x,y,name,txt)=>st(id,x,y,name,'Զննել',()=>note(name,txt));
   flav('coat','coat',0,'Վերարկու','Պրոֆեսորի վերարկուն է։ Ուրեմն նա շենքից դուրս չի եկել… Գրպանում՝ թուղթ «Ս. — ուրբաթ, 23:00»։');
   flav('bin','bin',0,'Աղբաման',l===1&&!f.moved?'Աղբամանում ճմրթված թուղթ կա՝ պրոֆեսորի ձեռագրով․ «Կարևորը թաքցրել եմ ծանր պահարանի հետևում»։':'Ճմրթված թղթեր և սուրճի բաժակներ։');
   flav('bench','bench',0,'Նստարան','Նստարան։ Տակին ինչ-որ մեկը մաստակ է կպցրել։');
@@ -266,10 +286,10 @@ function ents(){
   const DS=GATE[l]&&doorTiles(GATE[l]).length?doorOutside(GATE[l]):null;
   if(DS&&!f.key)E.push({id:'gate',x:DS.x,y:DS.y,hx:DS.door[0]+.5,hy:DS.door[1]+.3,ty:'st',name:'Կողպված դուռ',verb:'Բացել',act:()=>{if(has('Բանալի')){patch({f:{key:1},rem:['Բանալի']});toast('Դուռը բացվեց')}else say('Կողպված դուռ','Կողպված է։ Ասում են՝ բանալին այսօրվա հերթապահ բժշկի մոտ է։')}});
   flav('entr',doorOutside('e','r').x,doorOutside('e','r').y-.1,'Մուտք','Հիվանդանոցի մուտքը։ Դրսում անձրև է գալիս, իսկ հիվանդները գալիս ու գնում են։');
-  (c=>c&&npc('wait1',c.x,c.y,{c:'#e8c39e',h:'#3a2416',long:1,sit:1,faceA:c.f},'Այցելու','Խոսել',()=>say('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»')))(seat(S,'chairs',1));
-  (c=>c&&npc('rest1',c.x,c.y,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1,faceA:c.f},'Լիլիթ','Խոսել',()=>say('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3])))(seat(S,'sofa',1));
-  AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,a.name,'Խոսել',()=>say(a.name,'«'+a.line+'»')));
-  staff.ents().forEach(s=>E.push({...s,ty:'npc',verb:'Խոսել',mark:false,act:()=>say(s.name,'«'+s.line+'»')}));
+  (c=>c&&npc('wait1',c.x,c.y,{c:'#e8c39e',h:'#3a2416',long:1,sit:1,faceA:c.f},'Այցելու','Խոսել',()=>note('Այցելու','«Արդեն մեկ ժամ է՝ սպասում եմ։ Գոնե աթոռները հարմար են…»')))(seat(S,'chairs',1));
+  (c=>c&&npc('rest1',c.x,c.y,{c:NPC.nurse.c,h:'#5b3a22',cap:'nurse',long:1,sit:1,faceA:c.f},'Լիլիթ','Խոսել',()=>note('Լիլիթ, բուժքույր',['Գիշերային հերթափոխից հետո մի քիչ նստել եմ։','Սուրճ կուզե՞ս։ Սրճեփը այստեղ է՝ աջ կողմում։','Պրոֆեսորը միշտ ասում էր՝ հանգստացած բժիշկը ավելի քիչ է սխալվում։'][l%3])))(seat(S,'sofa',1));
+  AMB.forEach(a=>npc(a.id,a.x,a.y,a.look,a.name,'Խոսել',()=>note(a.name,'«'+a.line+'»')));
+  staff.ents().forEach(s=>E.push({...s,ty:'npc',verb:'Խոսել',mark:false,act:()=>note(s.name,'«'+s.line+'»')}));
   // lab analyzer
   st('ana',3,7.15,'Անալիզատոր','Անալիզ անել',()=>{
     if(l===3){if(!f.ex)return say('Անալիզատոր','Նմուշ չկա։ Նախ զննիր հիվանդին։');if(!f.lab&&!has('Տիգրանի նմուշ'))return say('Անալիզատոր','Քո պայուսակում նմուշ չկա։ Ո՞ւմ մոտ է այն։');if(f.lab)return say('Արդյունք','Գլյուկոզ՝ 28 մմոլ/լ (նորմա՝ 3,9–5,5)։ Կետոններ մեզում՝ +++։');
@@ -289,12 +309,16 @@ const cv=$('cv');
 const R=createRenderer(cv);
 // ---------- input ----------
 const keys=new Set();
+// keys in dialogs: Space/Enter/E continue, 1–9 pick a choice
+addEventListener('keydown',e=>{if(!dlgOpen||e.target.tagName==='INPUT')return;
+  if(dlgNext&&(e.key===' '||e.key==='Enter'||e.key==='e'||e.key==='E')){e.preventDefault();e.stopImmediatePropagation();next();return}
+  const n=+e.key;if(n>=1&&n<=9){const b=dlg.querySelectorAll('#dOpts button')[n-1];if(b){e.preventDefault();e.stopImmediatePropagation();b.click()}}});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(inGame&&(e.key==='+'||e.key==='='))R.zoom(1/1.15);if(inGame&&(e.key==='-'||e.key==='_'))R.zoom(1.15);keys.add(e.key.toLowerCase());if((e.key==='e'||e.key==='E'||e.key===' '||e.key==='Enter')&&inGame&&!dlgOpen&&$('end').hidden){e.preventDefault();act()}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let joy=null,press=null,tapFx=null;const joyE=$('joy');
 const pts=new Map();let pinch=null;
 cv.addEventListener('wheel',e=>{if(!inGame)return;e.preventDefault();R.zoom(e.deltaY>0?1.1:1/1.1)},{passive:false});
-cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&inGame){const [a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);press=null;joy=null;joyE.hidden=true;return}if(!inGame||dlgOpen||!$('end').hidden)return;if(bagSel)closeBag();press={id:e.pointerId,x0:e.clientX,y0:e.clientY,t:performance.now()};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointerdown',e=>{if(dlgOpen&&dlgNext){next();return}pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&inGame){const [a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);press=null;joy=null;joyE.hidden=true;return}if(!inGame||dlgOpen||!$('end').hidden)return;if(bagSel)closeBag();press={id:e.pointerId,x0:e.clientX,y0:e.clientY,t:performance.now()};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d>0){R.zoom(pinch/d);pinch=d}return}if(!press||e.pointerId!==press.id)return;let dx=e.clientX-press.x0,dy=e.clientY-press.y0;
   if(!joy&&Math.hypot(dx,dy)>14){joy={dx:0,dy:0};me.path=null;me.goal=null;joyE.hidden=false;joyE.style.left=press.x0+'px';joyE.style.top=press.y0+'px';$('hint').hidden=true}
   if(joy){const l=Math.hypot(dx,dy),m=50;if(l>m){dx*=m/l;dy*=m/l}joy.dx=dx/m;joy.dy=dy/m;joyE.firstChild.style.transform=`translate(${dx}px,${dy}px)`}});
@@ -371,13 +395,15 @@ function btn(par,t,pri,fn){const b=document.createElement('button');b.textConten
 setInterval(()=>{if(!inGame||mode==='client'||S.t==null||S.done||S.fail)return;S.t--;if(S.t<=0){S.t=0;S.fail=true}if(mode==='host')net.bcast({k:'state',S});afterState()},1000);
 function enterGame(){inGame=true;R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
 function goHome(){
-  inGame=false;closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
+  inGame=false;$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
   if(net){try{net.close()}catch(e){}net=null}mode='solo';myId='me';P={};started=false;
   $('lobby').hidden=true;$('home').hidden=false;renderLvls();
 }
 $('hintB').onclick=()=>{if(S.done||S.fail)return;if(S.t!=null)ask('Հուշում','Հուշումը կխլի 20 վայրկյան։ Վերցնե՞լ։',['Այո, պետք է','Ոչ, ինքներս կգտնենք'],k=>{if(k===0){patch({dt:-20});say('Հուշում',objective())}});else say('Հուշում',objective())};
 $('menuB').onclick=()=>openD('Մենյու',mode==='solo'?'Խաղը դադարեցված չէ, ժամաչափը շարունակում է աշխատել։':'Սենյակի կոդը՝ '+room,[
+  {t:isMuted()?'🔇 Միացնել ձայնը':'🔊 Անջատել ձայնը',fn:()=>{setMuted(!isMuted());closeD()}},
   {t:'Շարունակել',pri:1,fn:closeD},{t:'Սկսել մակարդակը նորից',fn:()=>{closeD();patch({reset:fresh(S.lvl)})}},{t:'Գլխավոր էջ',fn:goHome}]);
+$('actB').onclick=()=>act();
 $('zIn').onclick=()=>R.zoom(1/1.2);$('zOut').onclick=()=>R.zoom(1.2);
 
 let last=performance.now();
@@ -406,6 +432,8 @@ function loop(now){
     const E=ents();nearE=null;let bd=1.3;
     E.forEach(e=>{const d=Math.hypot(e.x-me.x,(e.y-me.y)*1.2)+(e.bg?.5:0);if(d<bd){bd=d;nearE=e}});
     if(me.goal&&!dlgOpen){const g=E.find(e=>e.id===me.goal);if(!g){me.goal=null}else if(reach(g)){me.path=null;me.goal=null;if(!S.done&&!S.fail)g.act()}else if(!me.path){me.goal=null;toast('Այնտեղ չես կարող հասնել')}}
+    {const b=$('actB'),show=nearE&&!dlgOpen&&$('end').hidden&&!S.done&&!S.fail,label=show?nearE.verb+' · '+nearE.name:'';
+      if(b.dataset.l!==label){b.dataset.l=label;b.textContent=label;b.hidden=!show}}
     const cs=CASES[S.lvl],many=Object.keys(P).length>1;
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
       players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
@@ -468,4 +496,4 @@ $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
 window.K5={staff,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
-Promise.all([loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}),loadFurniture()]).finally(()=>{$('loading').hidden=true});
+Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}),loadFurniture()]).finally(()=>{$('loading').hidden=true});
