@@ -58,9 +58,10 @@ const cabinet = (i, x0) => {
   return [
     {id: p + 'shelf', x: x0, y: 22, w: 1, k: 'bookcase'}, {id: p + 'chair', x: x0 + 1, y: 22, w: 1, k: 'dchair'}, {id: p + 'desk', x: x0, y: 23, w: 2, k: 'cdesk'},
     {id: p + 'pchair', x: x0 + 1, y: 24, w: 1, k: 'pchair'}, {id: p + 'med', x: x0, y: 24, w: 1, k: 'medcab'}, {id: p + 'couch', x: x0 + 4, y: 22, w: 1, d: 2, k: 'couch'},
-    ...(wide ? [{id: p + 'sink', x: x0 + 5, y: 22, w: 1, k: 'sink'}] : []),
-    // corner piece: ultrasound for the cardiologist and gynaecologist, a drawer cart or a plant for the others
-    {id: p + 'corner', x: x0 + (wide ? 5 : 4), y: 24, w: 1, k: {1: 'ultra', 3: 'ultra', 0: 'drawer', 2: 'drawer'}[i]},
+    // the cardiologist has the ultrasound where the others have a sink
+    ...(wide ? [{id: p + (i === 1 ? 'ultra' : 'sink'), x: x0 + 5, y: 22, w: 1, k: i === 1 ? 'ultra' : 'sink'}] : []),
+    // corner piece: ultrasound for the gynaecologist, a plant for the cardiologist, a drawer cart for the others
+    {id: p + 'corner', x: x0 + (wide ? 5 : 4), y: 24, w: 1, k: {1: 'plant', 3: 'ultra', 0: 'drawer', 2: 'drawer'}[i]},
     ...(i === 1 ? [{id: p + 'cart', x: x0 + 4, y: 24, w: 1, k: 'drawer'}] : [])];
 };
 export const DEFAULT_LAYOUT = {
