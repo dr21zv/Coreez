@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
 import {footprint} from './layout.js';
 import {iconC} from './icons.js';
-import {makeModel, hasModel} from './models.js';
+import {makeModel, hasModel, makeFurnModel} from './models.js';
 
 const WH = 1.0;            // wall height (low "cut-away" walls so rooms stay visible)
 const PITCH = 30 * Math.PI / 180;   // camera tilt: low, close to the characters' eye level
@@ -157,6 +157,8 @@ export function createRenderer(canvas) {
   };
   function makeFurn(g, k, w, h, [tc, fc], dp) {
     const cx = w / 2, inset = .08;
+    const model = makeFurnModel(k, w, dp);       // a real 3D model for this kind, if one was added
+    if (model) { g.add(model); return; }
     switch (k) {
       case 'cdesk': {   // doctor's desk: doctor on the north side, patient on the south side
         box2(g, w - .1, .06, .82, tc, fc, cx, .74, .5);

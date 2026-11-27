@@ -4,7 +4,7 @@ import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,STAFFL
 import {iconURL} from './icons.js';
 import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
-import {loadModels,modelKeys} from './models.js';
+import {loadModels,modelKeys,loadFurniture} from './models.js';
 import {createStaff} from './staff.js';
 import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
 await loadLayout();   // the floor plan (layout/hospital.json if present) must be known before anything is built
@@ -468,4 +468,4 @@ $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
 window.K5={staff,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
-loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}).finally(()=>{$('loading').hidden=true});
+Promise.all([loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}),loadFurniture()]).finally(()=>{$('loading').hidden=true});

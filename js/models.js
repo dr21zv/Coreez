@@ -54,6 +54,36 @@ export const modelKeys = role => Object.keys(loaded).filter(k => loaded[k].cfg.r
 // can this model play a given state with a real clip? (e.g. 'run', 'standup', 'sit')
 export const modelCan = (key, state) => { const m = loaded[key]; const c = m && findClip(m.clips, m.cfg, state); return !!(c && c.duration > .1); };
 
+// ---------- furniture models (models/furniture.json: kind -> {file, rotY, fill, height}) ----------
+const furnModels = {};
+export async function loadFurniture() {
+  let list = {};
+  try { const r = await fetch('models/furniture.json', {cache: 'no-cache'}); if (r.ok) list = await r.json(); } catch (e) { /* none */ }
+  const loader = new GLTFLoader();
+  await Promise.all(Object.entries(list).filter(([k, c]) => !k.startsWith('_') && c && c.file).map(([k, c]) => loader.loadAsync('models/furniture/' + c.file)
+    .then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); furnModels[k] = {scene: g.scene, cfg: c}; })
+    .catch(e => console.warn('Furniture model failed:', k, e))));
+}
+export const hasFurnModel = kind => !!furnModels[kind];
+// a copy of the model fitted into a w x d tile footprint (local x 0..w, z 0..d, front facing +z)
+export function makeFurnModel(kind, w, d) {
+  const m = furnModels[kind]; if (!m) return null;
+  const cfg = m.cfg, obj = m.scene.clone(true), inner = new THREE.Group(), out = new THREE.Group();
+  inner.add(obj);
+  inner.rotation.y = (cfg.rotY || 0) * Math.PI / 180;
+  let box = new THREE.Box3().setFromObject(inner), size = box.getSize(new THREE.Vector3());
+  // long pieces (beds, tables) turn to lie along the long side of their footprint
+  if ((size.x > size.z * 1.2) !== (w > d * 1.2) && Math.abs(w - d) > .01) { inner.rotation.y += Math.PI / 2; box = new THREE.Box3().setFromObject(inner); size = box.getSize(new THREE.Vector3()); }
+  const fill = cfg.fill || .9;
+  let s = Math.min(w * fill / size.x, d * fill / size.z);
+  if (cfg.height) s = Math.min(cfg.height / size.y, w * .98 / size.x, d * .98 / size.z);
+  inner.scale.setScalar(s);
+  const c = box.getCenter(new THREE.Vector3());
+  inner.position.set(w / 2 - c.x * s, -box.min.y * s, d / 2 - c.z * s);
+  out.add(inner);
+  return out;
+}
+
 export const hasModel = key => !!loaded[key];
 
 // cfg.anims[name] is a clip name, or {"clip": "...", "once": true} for clips that play once and hold

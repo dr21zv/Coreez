@@ -22,7 +22,7 @@ export const KINDS = {
   bench: 'Նստարան', sofa: 'Բազմոց', bed: 'Մահճակալ', couch: 'Զննման մահճակալ', ward: 'Զգեստապահարան', cab: 'Արխիվային պահարան', bookcase: 'Գրապահարան',
   shelf: 'Դեղերի դարակ', shelfL: 'Լաբորատոր դարակ', stshelf: 'Պահեստի դարակ', medcab: 'Դեղերի պահարան', safe: 'Սեյֆ', lockers: 'Պահարանիկներ', fridge: 'Սառնարան',
   ana: 'Անալիզատոր', micro: 'Մանրադիտակ', sink: 'Լվացարան', kitchen: 'Սրճեփ', cooler: 'Ջրի ապարատ', vend: 'Ավտոմատ', board: 'Տախտակ', poster: 'Պաստառ',
-  plant: 'Ծաղկաման', coat: 'Կախիչ', bin: 'Աղբաման', ext: 'Կրակմարիչ', crates: 'Արկղեր', wheel: 'Սայլակ', tank: 'Թթվածնի բալոն'};
+  ultra: 'Ուլտրաձայնային սարք', drawer: 'Դարակներով սայլակ', plant: 'Ծաղկաման', coat: 'Կախիչ', bin: 'Աղբաման', ext: 'Կրակմարիչ', crates: 'Արկղեր', wheel: 'Սայլակ', tank: 'Թթվածնի բալոն'};
 export const SEAT_KINDS = {bench: 0, sofa: 0, chairs: 0, dchair: 0, pchair: Math.PI};   // kind -> facing at rotation 0
 
 // ---------- default hospital ----------
@@ -58,7 +58,10 @@ const cabinet = (i, x0) => {
   return [
     {id: p + 'shelf', x: x0, y: 22, w: 1, k: 'bookcase'}, {id: p + 'chair', x: x0 + 1, y: 22, w: 1, k: 'dchair'}, {id: p + 'desk', x: x0, y: 23, w: 2, k: 'cdesk'},
     {id: p + 'pchair', x: x0 + 1, y: 24, w: 1, k: 'pchair'}, {id: p + 'med', x: x0, y: 24, w: 1, k: 'medcab'}, {id: p + 'couch', x: x0 + 4, y: 22, w: 1, d: 2, k: 'couch'},
-    ...(wide ? [{id: p + 'sink', x: x0 + 5, y: 22, w: 1, k: 'sink'}, {id: p + 'plant', x: x0 + 5, y: 24, w: 1, k: 'plant'}] : [{id: p + 'plant', x: x0 + 4, y: 24, w: 1, k: 'plant'}])];
+    ...(wide ? [{id: p + 'sink', x: x0 + 5, y: 22, w: 1, k: 'sink'}] : []),
+    // corner piece: ultrasound for the cardiologist and gynaecologist, a drawer cart or a plant for the others
+    {id: p + 'corner', x: x0 + (wide ? 5 : 4), y: 24, w: 1, k: {1: 'ultra', 3: 'ultra', 0: 'drawer', 2: 'drawer'}[i]},
+    ...(i === 1 ? [{id: p + 'cart', x: x0 + 4, y: 24, w: 1, k: 'drawer'}] : [])];
 };
 export const DEFAULT_LAYOUT = {
   v: 1,
@@ -69,7 +72,7 @@ export const DEFAULT_LAYOUT = {
   furn: [
     {id: 'desk', x: 2, y: 1, w: 2, k: 'desk'}, {id: 'ward', x: 5, y: 1, w: 1, k: 'ward'}, {id: 'plantA', x: 8, y: 1, w: 1, k: 'plant'}, {id: 'plantB', x: 19, y: 1, w: 1, k: 'plant'},
     {id: 'cab22', x: 22, y: 1, w: 1, k: 'cab'}, {id: 'cab23', x: 23, y: 1, w: 1, k: 'cab'}, {id: 'cab25', x: 25, y: 1, w: 1, k: 'cab'}, {id: 'cab26', x: 26, y: 1, w: 1, k: 'cab'},
-    {id: 'ana', x: 2, y: 6, w: 2, k: 'ana'}, {id: 'micro', x: 5, y: 6, w: 1, k: 'micro'}, {id: 'shelfL', x: 1, y: 11, w: 2, k: 'shelfL'},
+    {id: 'ana', x: 2, y: 6, w: 2, k: 'ana'}, {id: 'labCart', x: 6, y: 10, w: 1, k: 'drawer'}, {id: 'micro', x: 5, y: 6, w: 1, k: 'micro'}, {id: 'shelfL', x: 1, y: 11, w: 2, k: 'shelfL'},
     {id: 'counter', x: 12, y: 6, w: 3, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
     {id: 'sh22', x: 22, y: 6, w: 1, k: 'shelf'}, {id: 'sh24', x: 24, y: 6, w: 1, k: 'shelf'}, {id: 'sh26', x: 26, y: 6, w: 1, k: 'shelf'}, {id: 'safe', x: 26, y: 9, w: 1, k: 'safe'},
     {id: 'coat', x: 1, y: 1, w: 1, k: 'coat'}, {id: 'bin', x: 6, y: 4, w: 1, k: 'bin'}, {id: 'bench', x: 10, y: 1, w: 2, k: 'bench'}, {id: 'poster', x: 16, y: 1, w: 1, k: 'poster'},
