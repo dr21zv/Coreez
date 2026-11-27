@@ -45,7 +45,7 @@
     ["Գինեկոլոգ",22.2,24.45]
   ],
   "furn": [
-    {"id":"desk","x":2,"y":1,"w":2,"k":"desk"},
+    {"id":"desk","x":2,"y":1,"w":2,"d":2,"k":"desk"},
     {"id":"ward","x":5,"y":1,"w":1,"k":"ward"},
     {"id":"plantA","x":8,"y":1,"w":1,"k":"plant"},
     {"id":"plantB","x":19,"y":1,"w":1,"k":"plant"},
@@ -60,6 +60,7 @@
     {"id":"counter","x":12,"y":6,"w":3,"k":"counter"},
     {"id":"board","x":9,"y":6,"w":1,"k":"board"},
     {"id":"bed","x":17,"y":10,"w":2,"k":"bed"},
+    {"id":"vitals1","x":19,"y":9,"w":1,"k":"vitals"},
     {"id":"plantC","x":8,"y":11,"w":1,"k":"plant"},
     {"id":"sh22","x":22,"y":6,"w":1,"k":"shelf"},
     {"id":"sh24","x":24,"y":6,"w":1,"k":"shelf"},

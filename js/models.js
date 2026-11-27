@@ -79,8 +79,15 @@ export function makeFurnModel(kind, w, d) {
   if (cfg.height) s = Math.min(cfg.height / size.y, w * .98 / size.x, d * .98 / size.z);
   inner.scale.setScalar(s);
   const c = box.getCenter(new THREE.Vector3());
-  inner.position.set(w / 2 - c.x * s, -box.min.y * s, d / 2 - c.z * s);
+  inner.position.set(w / 2 - c.x * s, -box.min.y * s + (cfg.lift || 0), d / 2 - c.z * s);
   out.add(inner);
+  if (cfg.stand && cfg.lift) {           // rolling pole stand under a raised device (e.g. a patient monitor)
+    const metal = new THREE.MeshStandardMaterial({color: '#9aa3a6', roughness: .4, metalness: .6});
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, cfg.lift, 10), metal); pole.position.set(w / 2, cfg.lift / 2, d / 2); pole.castShadow = true;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .04, 5), metal); base.position.set(w / 2, .05, d / 2); base.castShadow = true;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.3, .02, .22), metal); plate.position.set(w / 2, cfg.lift - .01, d / 2);
+    out.add(pole, base, plate);
+  }
   return out;
 }
 

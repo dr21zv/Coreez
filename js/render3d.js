@@ -229,9 +229,10 @@ export function createRenderer(canvas) {
         box(g, .06, .38, .4, fc, .15, .19, .6); box(g, .06, .38, .4, fc, w - .15, .19, .6);
         return;
       case 'chairs':
-        for (let i = 0; i < w; i++) {
-          box(g, .55, .08, .5, tc, i + .5, .42, .55); box(g, .55, .45, .08, fc, i + .5, .65, .32);
-          box(g, .45, .38, .06, '#3a3e41', i + .5, .2, .55);
+        for (let i = 0; i < w * 2; i++) {
+          const x = (i + .5) / 2;
+          box(g, .44, .08, .48, tc, x, .42, .55); box(g, .44, .42, .07, fc, x, .64, .32);
+          box(g, .36, .38, .06, '#3a3e41', x, .2, .55);
         }
         return;
       case 'sofa':

@@ -1,6 +1,36 @@
 {
-  "_comment": "Furniture models: kind -> file in models/furniture/. Optional: rotY (degrees, if it faces the wrong way), fill (share of the tile footprint, default 0.9), height (tiles; otherwise fitted to the footprint).",
-  "couch": {"file": "exam_table.glb", "fill": 0.95},
-  "ultra": {"file": "ultrasound.glb", "fill": 1.15},
-  "drawer": {"file": "drawer_cart.glb", "fill": 0.7, "height": 0.95}
+  "_comment": "Furniture models: kind -> file in models/furniture/. Optional: rotY (degrees, turns the model so its front faces the room), fill (share of the tile footprint, default 0.9), height (tiles), lift (raise it, tiles) with stand:true for a rolling pole under it.",
+  "couch": {
+    "file": "exam_table.glb",
+    "fill": 0.95
+  },
+  "ultra": {
+    "file": "ultrasound.glb",
+    "fill": 1.15
+  },
+  "drawer": {
+    "file": "drawer_cart.glb",
+    "fill": 0.7,
+    "height": 0.95
+  },
+  "pchair": {
+    "file": "armchair.glb",
+    "rotY": 180,
+    "height": 0.85
+  },
+  "chairs": {
+    "file": "waiting_seats.glb",
+    "height": 0.72
+  },
+  "desk": {
+    "file": "exec_desk.glb",
+    "rotY": -90,
+    "fill": 0.95
+  },
+  "vitals": {
+    "file": "vitals_monitor.glb",
+    "height": 0.4,
+    "lift": 0.95,
+    "stand": true
+  }
 }

@@ -22,7 +22,8 @@ export const KINDS = {
   bench: 'Նստարան', sofa: 'Բազմոց', bed: 'Մահճակալ', couch: 'Զննման մահճակալ', ward: 'Զգեստապահարան', cab: 'Արխիվային պահարան', bookcase: 'Գրապահարան',
   shelf: 'Դեղերի դարակ', shelfL: 'Լաբորատոր դարակ', stshelf: 'Պահեստի դարակ', medcab: 'Դեղերի պահարան', safe: 'Սեյֆ', lockers: 'Պահարանիկներ', fridge: 'Սառնարան',
   ana: 'Անալիզատոր', micro: 'Մանրադիտակ', sink: 'Լվացարան', kitchen: 'Սրճեփ', cooler: 'Ջրի ապարատ', vend: 'Ավտոմատ', board: 'Տախտակ', poster: 'Պաստառ',
-  ultra: 'Ուլտրաձայնային սարք', drawer: 'Դարակներով սայլակ', plant: 'Ծաղկաման', coat: 'Կախիչ', bin: 'Աղբաման', ext: 'Կրակմարիչ', crates: 'Արկղեր', wheel: 'Սայլակ', tank: 'Թթվածնի բալոն'};
+  ultra: 'Ուլտրաձայնային սարք', vitals: 'Կենսական ցուցանիշների մոնիտոր', drawer: 'Դարակներով սայլակ', plant: 'Ծաղկաման', coat: 'Կախիչ', bin: 'Աղբաման', ext: 'Կրակմարիչ', crates: 'Արկղեր', wheel: 'Սայլակ', tank: 'Թթվածնի բալոն'};
+export const SEATS_PER_TILE = {chairs: 2};
 export const SEAT_KINDS = {bench: 0, sofa: 0, chairs: 0, dchair: 0, pchair: Math.PI};   // kind -> facing at rotation 0
 
 // ---------- default hospital ----------
@@ -71,10 +72,10 @@ export const DEFAULT_LAYOUT = {
     ['Հանգստի սենյակ', 1.2, 17.45], ['Ներքևի միջանցք', 10.2, 17.45], ['Պահեստ', 19.2, 17.45], ['Կաբինետների միջանցք', 1.2, 20.45], ['Թերապևտ', 1.2, 24.45],
     ['Սրտաբան', 8.2, 24.45], ['Մանկաբույժ', 15.2, 24.45], ['Գինեկոլոգ', 22.2, 24.45]],
   furn: [
-    {id: 'desk', x: 2, y: 1, w: 2, k: 'desk'}, {id: 'ward', x: 5, y: 1, w: 1, k: 'ward'}, {id: 'plantA', x: 8, y: 1, w: 1, k: 'plant'}, {id: 'plantB', x: 19, y: 1, w: 1, k: 'plant'},
+    {id: 'desk', x: 2, y: 1, w: 2, d: 2, k: 'desk'}, {id: 'ward', x: 5, y: 1, w: 1, k: 'ward'}, {id: 'plantA', x: 8, y: 1, w: 1, k: 'plant'}, {id: 'plantB', x: 19, y: 1, w: 1, k: 'plant'},
     {id: 'cab22', x: 22, y: 1, w: 1, k: 'cab'}, {id: 'cab23', x: 23, y: 1, w: 1, k: 'cab'}, {id: 'cab25', x: 25, y: 1, w: 1, k: 'cab'}, {id: 'cab26', x: 26, y: 1, w: 1, k: 'cab'},
     {id: 'ana', x: 2, y: 6, w: 2, k: 'ana'}, {id: 'labCart', x: 6, y: 10, w: 1, k: 'drawer'}, {id: 'micro', x: 5, y: 6, w: 1, k: 'micro'}, {id: 'shelfL', x: 1, y: 11, w: 2, k: 'shelfL'},
-    {id: 'counter', x: 12, y: 6, w: 3, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
+    {id: 'counter', x: 12, y: 6, w: 3, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'vitals1', x: 19, y: 9, w: 1, k: 'vitals'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
     {id: 'sh22', x: 22, y: 6, w: 1, k: 'shelf'}, {id: 'sh24', x: 24, y: 6, w: 1, k: 'shelf'}, {id: 'sh26', x: 26, y: 6, w: 1, k: 'shelf'}, {id: 'safe', x: 26, y: 9, w: 1, k: 'safe'},
     {id: 'coat', x: 1, y: 1, w: 1, k: 'coat'}, {id: 'bin', x: 6, y: 4, w: 1, k: 'bin'}, {id: 'bench', x: 10, y: 1, w: 2, k: 'bench'}, {id: 'poster', x: 16, y: 1, w: 1, k: 'poster'},
     {id: 'ext', x: 17, y: 1, w: 1, k: 'ext'}, {id: 'fridge', x: 6, y: 6, w: 1, k: 'fridge'}, {id: 'chairs', x: 15, y: 6, w: 2, k: 'chairs'}, {id: 'cooler', x: 19, y: 6, w: 1, k: 'cooler'},
@@ -187,11 +188,11 @@ export function seat(S, id, i = 0) {
   const o = typeof id === 'string' ? furnById(S, id) : id;
   if (!o) return null;
   const {W, D} = footprint(o), f = facing(o);
-  const tx = W > 1 ? o.x + Math.min(i, W - 1) : o.x, ty = D > 1 ? o.y + Math.min(i, D - 1) : o.y;
-  return {x: tx + .5, y: ty + .5, f};
+  const per = SEATS_PER_TILE[o.k] || 1, n = Math.max(W, D) * per, k = Math.min(i, n - 1), along = (k + .5) / per;
+  return W >= D ? {x: o.x + along, y: o.y + .5, f} : {x: o.x + .5, y: o.y + along, f};
 }
 export const allSeats = S => furn(S).filter(o => o.k in SEAT_KINDS && !/^doc\d_/.test(o.id)).flatMap(o => {
-  const {W, D} = footprint(o); return Array.from({length: Math.max(W, D)}, (_, i) => ({...seat(S, o, i), fid: o.id, i}));
+  const {W, D} = footprint(o); return Array.from({length: Math.max(W, D) * (SEATS_PER_TILE[o.k] || 1)}, (_, i) => ({...seat(S, o, i), fid: o.id, i}));
 });
 export function doorTiles(ch) {
   const out = [];
