@@ -1,5 +1,5 @@
 {
-  "_comment": "Furniture models: kind -> file in models/furniture/. Optional: rotY (degrees, turns the model so its front faces the room), fill (share of the tile footprint, default 0.9), height (tiles), lift (raise it, tiles) with stand:true for a rolling pole under it.",
+  "_comment": "Furniture models: kind -> file in models/furniture/. Optional: rotY (degrees, turns the model so its front faces the room), fill (share of the tile footprint, default 0.9), height (tiles), lift (raise it, tiles) with stand:true for a rolling pole under it. stretch:true fills the footprint exactly (non-uniform).",
   "couch": {
     "file": "exam_table.glb",
     "fill": 0.95
@@ -32,5 +32,12 @@
     "height": 0.4,
     "lift": 0.95,
     "stand": true
+  },
+  "cdesk": {
+    "file": "exec_desk.glb",
+    "rotY": 180,
+    "stretch": true,
+    "fill": 0.96,
+    "height": 1.2
   }
 }

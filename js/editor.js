@@ -77,7 +77,8 @@ function props() {
     P.innerHTML = `<b>${PIN_NAMES[sel.id] || sel.id}</b><span class="note">Պատմության նշիչ։ Քաշիր՝ տեղափոխելու համար։</span>`;
   } else if (sel.t === 'label') {
     const lb = L.labels[sel.i];
-    P.innerHTML = `<b>Սենյակի անուն</b><input id="ptxt" value="${lb[0].replace(/"/g, '&quot;')}"><div class="row"><button id="pdel">🗑 Ջնջել</button></div>`;
+    P.innerHTML = `<b>Սենյակի անուն</b><input id="ptxt" value="${lb[0].replace(/"/g, '&quot;')}"><div class="row"><button id="psign" aria-pressed="${lb[4] === 'c'}">Ցուցանակ</button><button id="pdel">🗑 Ջնջել</button></div>`;
+    $('psign').onclick = () => { snapshot(); if (lb[4] === 'c') lb.length = 3; else { lb[3] = 1.5; lb[4] = 'c'; } changed(); };
     $('ptxt').oninput = e => { lb[0] = e.target.value; changed(); };
     $('ptxt').onfocus = () => snapshot();
     $('pdel').onclick = deleteSel;
@@ -157,10 +158,19 @@ function draw() {
   }
   // room names
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  L.labels.forEach(([t, x, y], i) => {
-    const [sx, sy] = toScreen(x, y);
-    ctx.font = `700 ${Math.max(9, s * .42)}px "Noto Serif Armenian",serif`;
-    ctx.fillStyle = sel && sel.t === 'label' && sel.i === i ? '#c0262b' : '#2b1f1799'; ctx.fillText(t, sx, sy);
+  L.labels.forEach(([t, x, y, size, align], i) => {
+    const [sx, sy] = toScreen(x, y), on = sel && sel.t === 'label' && sel.i === i;
+    if (align === 'c') {
+      const fs = Math.max(9, s * .36 * (size || 1));
+      ctx.font = `800 ${fs}px "Noto Serif Armenian",serif`;
+      const tw = ctx.measureText(t).width;
+      ctx.fillStyle = on ? '#c0262b' : '#2f6f63'; ctx.fillRect(sx - tw / 2 - fs * .5, sy - fs * .75, tw + fs, fs * 1.5);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, sx, sy);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else {
+      ctx.font = `700 ${Math.max(9, s * .42 * (size || 1))}px "Noto Serif Armenian",serif`;
+      ctx.fillStyle = on ? '#c0262b' : '#2b1f1799'; ctx.fillText(t, sx, sy);
+    }
   });
   // furniture
   L.furn.forEach((o, i) => {
@@ -192,7 +202,10 @@ function hit(wx, wy) {
   const r = .35;
   for (const [id, [x, y]] of Object.entries(L.pins)) if (Math.hypot(wx - x, wy - y) < r) return {t: 'pin', id};
   for (let i = L.furn.length - 1; i >= 0; i--) { const o = L.furn[i], {W: fw, D: fd} = footprint(o); if (wx >= o.x && wx < o.x + fw && wy >= o.y && wy < o.y + fd) return {t: 'furn', i}; }
-  for (let i = 0; i < L.labels.length; i++) { const [t, x, y] = L.labels[i]; if (wx >= x && wx < x + t.length * .3 && wy > y - .5 && wy < y + .1) return {t: 'label', i}; }
+  for (let i = 0; i < L.labels.length; i++) {
+    const [t, x, y, size, align] = L.labels[i], half = t.length * .14 * (size || 1);
+    if (align === 'c' ? Math.abs(wx - x) < half + .2 && Math.abs(wy - y) < .4 : wx >= x && wx < x + t.length * .3 && wy > y - .5 && wy < y + .1) return {t: 'label', i};
+  }
   return null;
 }
 

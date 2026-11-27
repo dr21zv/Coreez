@@ -60,7 +60,8 @@ const cabinet = (i, x0) => {
     {id: p + 'shelf', x: x0, y: 22, w: 1, k: 'bookcase'}, {id: p + 'chair', x: x0 + 1, y: 22, w: 1, k: 'dchair'}, {id: p + 'desk', x: x0, y: 23, w: 2, k: 'cdesk'},
     {id: p + 'pchair', x: x0 + 1, y: 24, w: 1, k: 'pchair'}, {id: p + 'med', x: x0, y: 24, w: 1, k: 'medcab'}, {id: p + 'couch', x: x0 + 4, y: 22, w: 1, d: 2, k: 'couch'},
     // the cardiologist has the ultrasound where the others have a sink
-    ...(wide ? [{id: p + (i === 1 ? 'ultra' : 'sink'), x: x0 + 5, y: 22, w: 1, k: i === 1 ? 'ultra' : 'sink'}] : []),
+    // top-right corner: ultrasound (cabinet 2), patient monitor (cabinet 1), sink (cabinet 3)
+    ...(wide ? [{id: p + {0: 'vitals', 1: 'ultra', 2: 'sink'}[i], x: x0 + 5, y: 22, w: 1, k: {0: 'vitals', 1: 'ultra', 2: 'sink'}[i]}] : []),
     // corner piece: ultrasound for the gynaecologist, a plant for the cardiologist, a drawer cart for the others
     {id: p + 'corner', x: x0 + (wide ? 5 : 4), y: 24, w: 1, k: {1: 'plant', 3: 'ultra', 0: 'drawer', 2: 'drawer'}[i]},
     ...(i === 1 ? [{id: p + 'cart', x: x0 + 4, y: 24, w: 1, k: 'drawer'}] : [])];
@@ -68,24 +69,28 @@ const cabinet = (i, x0) => {
 export const DEFAULT_LAYOUT = {
   v: 1,
   map: MAP0,
-  labels: [['Աշխատասենյակ', 1.2, 4.45], ['Միջանցք', 9.2, 4.45], ['Արխիվ', 21.2, 4.45], ['Լաբորատորիա', 1.2, 11.45], ['Ընդունարան', 9.8, 11.45], ['Դեղատուն', 21.2, 11.45],
-    ['Հանգստի սենյակ', 1.2, 17.45], ['Ներքևի միջանցք', 10.2, 17.45], ['Պահեստ', 19.2, 17.45], ['Կաբինետների միջանցք', 1.2, 20.45], ['Թերապևտ', 1.2, 24.45],
-    ['Սրտաբան', 8.2, 24.45], ['Մանկաբույժ', 15.2, 24.45], ['Գինեկոլոգ', 22.2, 24.45]],
+  // [text, x, y] = room name painted on the floor; [text, x, y, size, 'c'] = a centred floor sign
+  // (the cabinet names sit on the corridor floor in front of each door, where nothing covers them)
+  labels: [['Աշխատասենյակ', 1.2, 4.45], ['Միջանցք', 9.2, 4.45], ['Արխիվ', 21.2, 4.45], ['Լաբորատորիա', 1.2, 10.75], ['Ընդունարան', 9.8, 11.45], ['Դեղատուն', 23.2, 10.75],
+    ['Հանգստի սենյակ', 1.2, 17.45], ['Ներքևի միջանցք', 10.2, 17.45], ['Պահեստ', 20.3, 17.45], ['Կաբինետների միջանցք', 8.3, 19.75],
+    ['Սրտաբան', 4.5, 20.55, 1.25, 'c'], ['Սրտաբան', 11.5, 20.55, 1.25, 'c'], ['Մանկաբույժ', 18.5, 20.55, 1.25, 'c'], ['Գինեկոլոգ', 25.5, 20.55, 1.25, 'c']],
   furn: [
     {id: 'desk', x: 2, y: 1, w: 2, d: 2, k: 'desk'}, {id: 'ward', x: 5, y: 1, w: 1, k: 'ward'}, {id: 'plantA', x: 8, y: 1, w: 1, k: 'plant'}, {id: 'plantB', x: 19, y: 1, w: 1, k: 'plant'},
     {id: 'cab22', x: 22, y: 1, w: 1, k: 'cab'}, {id: 'cab23', x: 23, y: 1, w: 1, k: 'cab'}, {id: 'cab25', x: 25, y: 1, w: 1, k: 'cab'}, {id: 'cab26', x: 26, y: 1, w: 1, k: 'cab'},
     {id: 'ana', x: 2, y: 6, w: 2, k: 'ana'}, {id: 'labCart', x: 6, y: 10, w: 1, k: 'drawer'}, {id: 'micro', x: 5, y: 6, w: 1, k: 'micro'}, {id: 'shelfL', x: 1, y: 11, w: 2, k: 'shelfL'},
     {id: 'counter', x: 12, y: 6, w: 3, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'vitals1', x: 19, y: 9, w: 1, k: 'vitals'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
     {id: 'sh22', x: 22, y: 6, w: 1, k: 'shelf'}, {id: 'sh24', x: 24, y: 6, w: 1, k: 'shelf'}, {id: 'sh26', x: 26, y: 6, w: 1, k: 'shelf'}, {id: 'safe', x: 26, y: 9, w: 1, k: 'safe'},
-    {id: 'coat', x: 1, y: 1, w: 1, k: 'coat'}, {id: 'bin', x: 6, y: 4, w: 1, k: 'bin'}, {id: 'bench', x: 10, y: 1, w: 2, k: 'bench'}, {id: 'poster', x: 16, y: 1, w: 1, k: 'poster'},
+    {id: 'coat', x: 1, y: 1, w: 1, k: 'coat'}, {id: 'bin', x: 6, y: 4, w: 1, k: 'bin'}, {id: 'bench', x: 10, y: 1, w: 2, k: 'chairs'}, {id: 'poster', x: 16, y: 1, w: 1, k: 'poster'},
     {id: 'ext', x: 17, y: 1, w: 1, k: 'ext'}, {id: 'fridge', x: 6, y: 6, w: 1, k: 'fridge'}, {id: 'chairs', x: 15, y: 6, w: 2, k: 'chairs'}, {id: 'cooler', x: 19, y: 6, w: 1, k: 'cooler'},
     {id: 'crates', x: 21, y: 11, w: 2, k: 'crates'},
     {id: 'sofa', x: 1, y: 13, w: 3, k: 'sofa'}, {id: 'kitchen', x: 5, y: 13, w: 2, k: 'kitchen'}, {id: 'lockers', x: 7, y: 13, w: 2, k: 'lockers'}, {id: 'table', x: 3, y: 15, w: 2, k: 'table'},
-    {id: 'plantD', x: 8, y: 17, w: 1, k: 'plant'}, {id: 'bench2', x: 11, y: 13, w: 2, k: 'bench'}, {id: 'vend', x: 14, y: 13, w: 1, k: 'vend'}, {id: 'wheel', x: 16, y: 17, w: 1, k: 'wheel'},
+    {id: 'plantD', x: 8, y: 17, w: 1, k: 'plant'}, {id: 'bench2', x: 11, y: 13, w: 2, k: 'chairs'}, {id: 'vend', x: 14, y: 13, w: 1, k: 'vend'}, {id: 'wheel', x: 16, y: 17, w: 1, k: 'wheel'},
     {id: 'cratesW', x: 19, y: 13, w: 2, k: 'crates'}, {id: 'stshelf', x: 22, y: 13, w: 3, k: 'stshelf'}, {id: 'tank', x: 26, y: 13, w: 1, k: 'tank'}, {id: 'cratesE', x: 25, y: 17, w: 2, k: 'crates'},
     {id: 'wheelW', x: 19, y: 17, w: 1, k: 'wheel'},
     ...[1, 8, 15, 22].flatMap((x0, i) => cabinet(i, x0)),
-    {id: 'benchK1', x: 6, y: 19, w: 2, k: 'bench'}, {id: 'benchK2', x: 20, y: 19, w: 2, k: 'bench'}],
+    // waiting seats along the cabinet corridor
+    {id: 'benchK1', x: 6, y: 19, w: 2, k: 'chairs'}, {id: 'benchK2', x: 20, y: 19, w: 2, k: 'chairs'}, {id: 'benchK3', x: 1, y: 19, w: 2, k: 'chairs'},
+    {id: 'benchK4', x: 15, y: 19, w: 2, k: 'chairs'}, {id: 'benchK5', x: 24, y: 19, w: 2, k: 'chairs'}],
   pins: {
     spawn: [12.2, 9.2], anahit: [11.4, 7.3], aram: [14.5, 2.7], guard: [18.5, 7.5],
     tri0: [9.4, 8.4], tri1: [11, 10.7], tri2: [12.4, 8.6], tri3: [14.3, 10.7], tri4: [15.6, 8.4], tri5: [16.4, 10.7], tri6: [18.5, 8.8], tri7: [9.6, 10.8],

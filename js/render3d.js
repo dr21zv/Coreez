@@ -77,8 +77,20 @@ export function createRenderer(canvas) {
       c.fillRect(x * FP, y * FP, FP, FP);
       c.strokeStyle = '#00000010'; c.strokeRect(x * FP + .5, y * FP + .5, FP - 1, FP - 1);
     }
-    c.fillStyle = '#2b1f1766'; c.font = `700 ${Math.round(FP * .34)}px "Noto Serif Armenian",serif`; c.textAlign = 'left';
-    LABELS.forEach(([t, x, y]) => c.fillText(t, x * FP, y * FP + FP * .25));
+    LABELS.forEach(([t, x, y, size, align]) => {
+      if (align === 'c') {       // floor sign: a painted plate with the name, centred on (x, y)
+        const fs = Math.round(FP * .36 * (size || 1));
+        c.font = `800 ${fs}px "Noto Serif Armenian",serif`;
+        const tw = c.measureText(t).width, pw = tw + fs * 1.2, ph = fs * 1.5, px = x * FP - pw / 2, py = y * FP - ph / 2;
+        c.fillStyle = '#2f6f63'; c.beginPath(); c.roundRect ? c.roundRect(px, py, pw, ph, fs * .35) : c.rect(px, py, pw, ph); c.fill();
+        c.strokeStyle = '#ffffffcc'; c.lineWidth = fs * .08; c.stroke();
+        c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x * FP, y * FP + fs * .06);
+        c.textBaseline = 'alphabetic';
+      } else {
+        c.fillStyle = '#2b1f1799'; c.font = `700 ${Math.round(FP * .34 * (size || 1))}px "Noto Serif Armenian",serif`; c.textAlign = 'left';
+        c.fillText(t, x * FP, y * FP + FP * .25);
+      }
+    });
     floorTex.needsUpdate = true;
   };
   const floorTex = new THREE.CanvasTexture(floorCv);

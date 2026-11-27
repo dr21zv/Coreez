@@ -68,18 +68,24 @@ export const hasFurnModel = kind => !!furnModels[kind];
 // a copy of the model fitted into a w x d tile footprint (local x 0..w, z 0..d, front facing +z)
 export function makeFurnModel(kind, w, d) {
   const m = furnModels[kind]; if (!m) return null;
-  const cfg = m.cfg, obj = m.scene.clone(true), inner = new THREE.Group(), out = new THREE.Group();
-  inner.add(obj);
-  inner.rotation.y = (cfg.rotY || 0) * Math.PI / 180;
-  let box = new THREE.Box3().setFromObject(inner), size = box.getSize(new THREE.Vector3());
+  const cfg = m.cfg, obj = m.scene.clone(true), rot = new THREE.Group(), inner = new THREE.Group(), out = new THREE.Group();
+  rot.add(obj); inner.add(rot);            // inner scales in room axes, rot turns the model
+  rot.rotation.y = (cfg.rotY || 0) * Math.PI / 180;
+  let box = new THREE.Box3().setFromObject(rot), size = box.getSize(new THREE.Vector3());
   // long pieces (beds, tables) turn to lie along the long side of their footprint
-  if ((size.x > size.z * 1.2) !== (w > d * 1.2) && Math.abs(w - d) > .01) { inner.rotation.y += Math.PI / 2; box = new THREE.Box3().setFromObject(inner); size = box.getSize(new THREE.Vector3()); }
+  if (!cfg.stretch && (size.x > size.z * 1.2) !== (w > d * 1.2) && Math.abs(w - d) > .01) { rot.rotation.y += Math.PI / 2; box = new THREE.Box3().setFromObject(rot); size = box.getSize(new THREE.Vector3()); }
   const fill = cfg.fill || .9;
-  let s = Math.min(w * fill / size.x, d * fill / size.z);
-  if (cfg.height) s = Math.min(cfg.height / size.y, w * .98 / size.x, d * .98 / size.z);
-  inner.scale.setScalar(s);
+  let sx, sy, sz;
+  if (cfg.stretch) {                       // fill the footprint exactly (squeezes the model a little if needed)
+    sx = w * fill / size.x; sz = d * fill / size.z; sy = cfg.height ? cfg.height / size.y : Math.min(sx, sz);
+  } else {
+    let s = Math.min(w * fill / size.x, d * fill / size.z);
+    if (cfg.height) s = Math.min(cfg.height / size.y, w * .98 / size.x, d * .98 / size.z);
+    sx = sy = sz = s;
+  }
+  inner.scale.set(sx, sy, sz);
   const c = box.getCenter(new THREE.Vector3());
-  inner.position.set(w / 2 - c.x * s, -box.min.y * s + (cfg.lift || 0), d / 2 - c.z * s);
+  inner.position.set(w / 2 - c.x * sx, -box.min.y * sy + (cfg.lift || 0), d / 2 - c.z * sz);
   out.add(inner);
   if (cfg.stand && cfg.lift) {           // rolling pole stand under a raised device (e.g. a patient monitor)
     const metal = new THREE.MeshStandardMaterial({color: '#9aa3a6', roughness: .4, metalness: .6});
