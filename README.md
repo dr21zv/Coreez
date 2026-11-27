@@ -50,3 +50,10 @@
 - Քաշել մատով՝ ջոյստիկ։
 - Ստեղնաշար՝ WASD / սլաքներ, E / Space / Enter՝ գործողություն։
 - Մոտեցնել/հեռացնել՝ `+`/`−` կոճակներ, մկնիկի անիվ կամ երկու մատով։
+
+## Mixamo-ի FBX-ներից GLB սարքելը (մշակողի համար)
+
+```bash
+node tools/fbx2glb.js zaven path/to/folder
+```
+Թղթապանակում պետք է լինեն `zaven_idle.fbx`, `zaven_walk.fbx`, `zaven_talk.fbx` (Mixamo, FBX Binary, With Skin) և մեկ `.png` (Meshy-ի գույները)։ Արդյունքը՝ `models/zaven.glb`։ Հետո ավելացրեք կերպարը `models/models.json`-ում։

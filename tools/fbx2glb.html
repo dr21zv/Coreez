@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FBX to GLB</title>
+<!-- Converter used by tools/fbx2glb.js: merges Mixamo FBX animations + a texture into one .glb -->
+<script type="importmap">{"imports":{"three":"../lib/three/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {FBXLoader} from './lib/loaders/FBXLoader.js';
+import {GLTFExporter} from './lib/exporters/GLTFExporter.js';
+// files: {base:url, anims:{Idle:url,...}, texture:url|null, maxTex:number}
+window.convert = async files => {
+  const L = new FBXLoader();
+  const base = await L.loadAsync(files.base);
+  const clips = [];
+  for (const [name, url] of Object.entries(files.anims)) {
+    const g = url === files.base ? base : await L.loadAsync(url);
+    if (!g.animations.length) continue;
+    const c = g.animations[0].clone(); c.name = name; clips.push(c);
+  }
+  let map = null;
+  if (files.texture) {
+    map = await new THREE.TextureLoader().loadAsync(files.texture);
+    map.colorSpace = THREE.SRGBColorSpace; map.userData.mimeType = 'image/jpeg';
+  }
+  const info = {meshes: 0, bones: 0, clips: clips.map(c => c.name + ' ' + c.duration.toFixed(2) + 's')};
+  base.traverse(o => {
+    if (o.isBone) info.bones++;
+    if (o.isMesh) {
+      info.meshes++;
+      const old = Array.isArray(o.material) ? o.material[0] : o.material;
+      o.material = new THREE.MeshStandardMaterial({map: map || old.map || null, color: map || old.map ? 0xffffff : (old.color || 0xcccccc), roughness: .8, metalness: 0});
+    }
+  });
+  const out = await new GLTFExporter().parseAsync(base, {binary: true, animations: clips, maxTextureSize: files.maxTex || 2048});
+  return {info, bytes: Array.from(new Uint8Array(out))};
+};
+window.ready = true;
+</script>

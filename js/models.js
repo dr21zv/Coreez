@@ -18,6 +18,7 @@ export async function loadModels(onProgress) {
   let done = 0;
   await Promise.all(keys.map(k => new Promise(res => {
     loader.load('models/' + manifest[k].file, g => {
+      lockRoot(g.scene, g.animations || []);
       loaded[k] = {scene: g.scene, clips: g.animations || [], cfg: manifest[k]};
       onProgress && onProgress(++done, keys.length); res();
     }, undefined, err => {
@@ -26,6 +27,24 @@ export async function loadModels(onProgress) {
     });
   })));
   return Object.keys(loaded);
+}
+
+// Keep the hips over the character's origin: drop sideways/forward drift from the
+// animations, so the character never slides away from where the game puts it.
+function lockRoot(scene, clips) {
+  let root = null;
+  scene.traverse(o => { if (!root && o.isBone) root = o; });
+  if (!root) return;
+  // also re-base the height: some exports put the animated hips higher than the model's own hips,
+  // which makes the character float. Keep the up-down bob, but around the model's real hip height.
+  const name = root.name + '.position', {x: bx, y: by, z: bz} = root.position;
+  for (const c of clips) for (const t of c.tracks) {
+    if (t.name !== name) continue;
+    const v = t.values, n = v.length / 3;
+    let maxY = -Infinity;
+    for (let i = 0; i < n; i++) maxY = Math.max(maxY, v[i * 3 + 1]);
+    for (let i = 0; i < n; i++) { v[i * 3] = bx; v[i * 3 + 1] += by - maxY; v[i * 3 + 2] = bz; }
+  }
 }
 
 export const hasModel = key => !!loaded[key];
@@ -44,7 +63,9 @@ export function makeModel(key) {
   const inner = SkeletonUtils.clone(m.scene);
   inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   // normalise size: feet on the floor, fixed height
-  const box = new THREE.Box3().setFromObject(inner);
+  inner.updateMatrixWorld(true);
+  inner.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); } });
+  const box = new THREE.Box3().setFromObject(inner, true);
   const h = Math.max(.001, box.max.y - box.min.y);
   const s = (cfg.height || 1.55) / h;
   inner.scale.setScalar(s);
@@ -56,9 +77,10 @@ export function makeModel(key) {
   const actions = {};
   for (const n of ['idle', 'walk', 'talk', 'run']) {
     const c = findClip(m.clips, cfg, n);
-    if (c) actions[n] = mixer.clipAction(c);
+    // a clip of one frame is just a pose (often the T-pose), not an animation
+    if (c && c.duration > .1) actions[n] = mixer.clipAction(c);
   }
-  if (!actions.idle && m.clips[0]) actions.idle = mixer.clipAction(m.clips[0]);
+  if (!actions.idle) actions.idle = actions.talk || actions.walk || (m.clips[0] && mixer.clipAction(m.clips[0]));
   let cur = null;
   const setState = name => {
     const a = actions[name] || actions.idle;
