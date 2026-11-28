@@ -9,7 +9,11 @@
   և առանձին ձայնագրությունները `voice/src/0xx.mp3` (128 kbps)։
 - ElevenLabs բանալին՝ միջավայրի փոփոխական `ELEVENLABS_API_KEY` (Coreez միջավայր, հոսթը՝ api.elevenlabs.io)։ Օգտատերի պլանը՝ Free.
 
-## Անելիք 1. ճշգրիտ կտրել 110–178-ը
+## Անելիք 1. ճշգրիտ կտրել 110–178-ը — ✅ արված (2026-11-28)
+Կտրված է `tools/align-voice.py`-ով (STT-ի պատասխանը պահված է `voice/src/*.stt.json`)։ Կրկնակի STT ստուգման
+տարբերությունները՝ `voice/src/verify-110-178.txt` (միայն թվերի/նշանների արտասանություն և ճանաչման մանր սխալներ.
+159-ում և 171-ում «Կ»-ն ձայնագրության մեջ թույլ է հնչում)։
+
 1. `POST https://api.elevenlabs.io/v1/speech-to-text` (header `xi-api-key`), multipart՝ `file`, `model_id=scribe_v1`,
    `language_code=hye`, `timestamps_granularity=word`։ Պատասխանում `words[]`՝ `text`, `start`, `end`։
 2. Բառերը համադրել `lines.json`-ի 110–144 / 145–178 տեքստերի հետ (ճանաչումը կատարյալ չի լինի. համադրել fuzzy, օր.՝
@@ -18,7 +22,10 @@
 4. Ստուգել. յուրաքանչյուր կտորը կրկին ուղարկել STT և համեմատել տեքստի հետ. տարբերությունները ցույց տալ օգտատիրոջը։
 5. `node tools/extract-lines.mjs` (թարմացնում է `voice/SCRIPT.md`-ի ✅-երը), commit, push։
 
-## Անելիք 2. մնացած 100 տողը
+## Անելիք 2 — կերպարների 79 տողը ✅ գեներացված (`tools/tts-voice.py`, eleven_v3, ձայները՝ սկրիպտում).
+Պատմողի 23 տողը (narrator_levels + triage) ✅ գեներացված George-ով (Gaby-ն library ձայն է, Free պլանով API-ով արգելված է՝ 402)։ Բոլոր 180 տողն ունեն ձայն։
+
+### Նախնական պլանը. մնացած 102 տողը (179–180-ը՝ բժշկի բանալու նոր տողերը, ավելացվել են extract-lines-ով, REST-FILES.json-ում դեռ չկան)
 - Խմբերը և տողերի համարները՝ `voice/REST-FILES.json` (anahit, aram, hrachya, tigran, doctors, patients_women, patients_men,
   triage, lilit, visitors, staff, narrator_levels)։
 - `GET /v1/voices`՝ ցույց տալ օգտատիրոջ ձայները, հարցնել, թե որ կերպարին որ ձայնը (պատմողի, բժիշկների ձայները արդեն
