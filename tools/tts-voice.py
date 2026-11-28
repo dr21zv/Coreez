@@ -13,7 +13,7 @@ V = {'Gaby': 'yqTu7PvIL2rV3ubtjNlx', 'Bella': 'hpp4J3VqNfWAUOO0d1Us', 'Sarah': '
      'Brian': 'nPczCjzI2devNBz1zQrb', 'Lily': 'pFZP5JQG7iQjIQuC4Bku', 'Alice': 'Xb7hH8MSUJpSbSDYk0k2',
      'Roger': 'CwhRBWXzGAHq8TQ4Fs17', 'George': 'JBFqnCBsd6RMkjVDRZzb', 'Laura': 'FGY2WhTYpPnrIDTdsKH5',
      'Callum': 'N2lVS1w4EtoT3dr4eOWO', 'Eric': 'cjVigY5qzO86Huf0OWal', 'Matilda': 'XrExE9yKIg1WjnnlVkGX'}
-GROUP_VOICES = {'narrator_levels': ['Gaby'], 'triage': ['Gaby'], 'anahit': ['Bella'], 'lilit': ['Sarah'],
+GROUP_VOICES = {'narrator_levels': ['George'], 'triage': ['George'], 'anahit': ['Bella'], 'lilit': ['Sarah'],
                 'aram': ['Chris'], 'hrachya': ['Bill'], 'tigran': ['Liam'], 'doctors': ['Brian'],
                 'patients_women': ['Lily', 'Alice'], 'patients_men': ['Roger', 'George'],
                 'visitors': ['Laura', 'Callum'], 'staff': ['Eric', 'Matilda']}
