@@ -173,6 +173,7 @@ button:disabled{opacity:.45;cursor:default}
 .eyebrow{margin:0;color:var(--amb);font:700 13px/1.3 "Noto Sans Armenian",sans-serif;letter-spacing:.14em;text-transform:uppercase}
 #intro h1{font-size:clamp(40px,11vw,76px);margin:4px 0 4px;white-space:nowrap;text-shadow:0 4px 24px #000a}
 #intro .sub{font-size:18px;color:#e6d3b3}
+.lede b{color:var(--amb);font:700 18px/1.5 "Noto Serif Armenian",serif}
 .lede{font-size:16px;line-height:1.55;color:#f3e8d6;margin:0 0 16px;text-shadow:0 1px 8px #000c}
 .feats{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .feats li{background:#2b1f17cc;border:1px solid #e8a93c55;border-left:4px solid var(--amb);border-radius:10px;padding:10px 12px;display:grid;gap:2px;backdrop-filter:blur(3px)}
@@ -196,7 +197,7 @@ button.back{min-height:36px;padding:0 12px;font-size:13px;background:#2b1f17aa;c
 /* a word to the students */
 .note{margin:0 0 14px;padding:10px 16px 10px 44px;position:relative;border-radius:12px;background:linear-gradient(135deg,#e8a93c26,#e8a93c0d);border:1px solid #e8a93c66}
 .note::before{content:"«";position:absolute;left:12px;top:2px;font:900 42px/1 "Noto Serif Armenian",serif;color:var(--amb)}
-.note p{margin:0;font:italic 500 15.5px/1.55 "Noto Serif Armenian",serif;color:#fff3e2}
+.note p{margin:0;font:700 16px/1.5 "Noto Serif Armenian",serif;color:#fff3e2;letter-spacing:.01em}
 .note cite{display:block;margin-top:6px;font:700 12px "Noto Sans",sans-serif;font-style:normal;letter-spacing:.12em;color:var(--amb)}
 .note cite::before{content:"— "}
 /* Zaven's drawing has a smaller head: frame it closer so it matches the others */
