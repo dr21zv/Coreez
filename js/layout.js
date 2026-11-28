@@ -168,9 +168,13 @@ export const footprint = o => (o.r || 0) % 2 ? {W: o.d || 1, D: o.w} : {W: o.w, 
 export const facing = o => ((SEAT_KINDS[o.k] || 0) + (o.r || 0) * Math.PI / 2) % (Math.PI * 2);
 
 // furniture for the current level state (the heavy wardrobe has been pushed aside after level 1)
+// (the same array comes back until something changes, so callers can skip rebuilding)
+let furnCache = {src: null, moved: null, list: null};
 export function furn(S) {
-  const moved = S.lvl > 1 || S.f.moved;
-  return FURN.map(o => o.id === 'ward' && moved ? {...o, x: o.x + 1} : o);
+  const moved = !!(S.lvl > 1 || S.f.moved);
+  if (furnCache.src !== FURN || furnCache.moved !== moved)
+    furnCache = {src: FURN, moved, list: FURN.map(o => o.id === 'ward' && moved ? {...o, x: o.x + 1} : o)};
+  return furnCache.list;
 }
 export const furnById = (S, id) => furn(S).find(o => o.id === id) || null;
 export const pin = id => PINS[id] || DEFAULT_LAYOUT.pins[id];

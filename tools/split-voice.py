@@ -76,7 +76,7 @@ for k, i in enumerate(ids):
     # trim leading/trailing silence of each piece, keep a short natural tail
     subprocess.run(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-ss', f'{a:.3f}', '-to', f'{b:.3f}', '-i', src,
                     '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,apad=pad_dur=0.15,areverse',
-                    '-ac', '1', '-b:a', '96k', out], check=True)
+                    '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', out], check=True)
     if i in lines:
         lines[i]['file'] = i + '.mp3'
     print(i, '%.1f-%.1fs (%4.1fs, %4.1f units, %.2fs/unit)' % (a, b, b - a, chars[k], (b - a) / chars[k]), (lines.get(i, {}).get('text', '?'))[:50])

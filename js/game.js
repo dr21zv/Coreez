@@ -4,7 +4,7 @@ import {CH,MAP,MW,MH,GATE,LV,CAP,furn,SIG_OK,SIG_BAD,ICOL,DOCS,CASES,AMBL,STAFFL
 import {iconURL} from './icons.js';
 import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
-import {loadModels,modelKeys,loadFurniture} from './models.js';
+import {loadModels,modelKeys,loadFurniture,ensureModel} from './models.js';
 import {createStaff} from './staff.js';
 import {loadVoice,speak,stop as stopVoice,isMuted,setMuted} from './voice.js';
 import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
@@ -14,7 +14,7 @@ const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),()=>S,(x,y)=>so
 const $=id=>document.getElementById(id);
 // ---------- map collision ----------
 function doorOpen(ch){if(ch==='e')return false;if(GATE[S.lvl]===ch&&!S.f.key)return false;if(ch==='7')return S.lvl>2;if(ch==='1')return S.lvl>4||!!S.f.door1;if(ch==='2')return S.lvl>5||!!S.f.door2;return true}
-let solidF=new Set();
+let solidF=new Set(),solidSrc=null;
 function solidAt(tx,ty){if(tx<0||ty<0||tx>=MW||ty>=MH)return true;const ch=MAP[ty][tx];if(ch==='#')return true;if(/[1-9e]/.test(ch)&&!doorOpen(ch))return true;return solidF.has(tx+','+ty)}
 function blocked(x,y){const r=.26;for(const [px,py] of [[x-r,y-.28],[x+r,y-.28],[x-r,y],[x+r,y]])if(solidAt(Math.floor(px),Math.floor(py)))return true;return false}
 
@@ -433,7 +433,7 @@ function loop(now){
     if(me.seat){if(!dlgOpen)standUp();else{me.x=me.seat.x;me.y=me.seat.y;vx=vy=0}}
     const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
     me.mv=l>.15;
-    solidF=new Set();furn(S).forEach(o=>{for(let i=0;i<o.w;i++)for(let j=0;j<(o.d||1);j++)solidF.add((o.x+i)+','+(o.y+j))});
+    {const fl=furn(S);if(fl!==solidSrc){solidSrc=fl;solidF=new Set();fl.forEach(o=>{const {W,D}=footprint(o);for(let i=0;i<W;i++)for(let j=0;j<D;j++)solidF.add((o.x+i)+','+(o.y+j))})}}
     if(me.mv){const sp=3.4*dt,ox=me.x,oy=me.y;
       const nx=me.x+vx*sp;if(!blocked(nx,me.y))me.x=nx;const ny=me.y+vy*sp;if(!blocked(me.x,ny))me.y=ny;
       if(me.path&&Math.hypot(me.x-ox,me.y-oy)<sp*.2){me.stuck=(me.stuck||0)+dt;if(me.stuck>.6){me.path=null;me.stuck=0}}else me.stuck=0;
@@ -499,7 +499,7 @@ let soloL=1;
 const pick=$('pick');
 pick.innerHTML=CH.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===me.c}"><span class="ph"></span>${c.n}</button>`).join('');
 pick.querySelectorAll('.ph').forEach((p,i)=>p.style.backgroundImage=`url(assets/chars/${CH[i].id}/stand.webp)`);
-pick.onclick=e=>{const b=e.target.closest('button');if(!b)return;me.c=+b.dataset.i;try{localStorage.setItem('k5_c',me.c)}catch(err){}pick.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+pick.onclick=e=>{const b=e.target.closest('button');if(!b)return;me.c=+b.dataset.i;ensureModel(CH[me.c].id);try{localStorage.setItem('k5_c',me.c)}catch(err){}pick.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 try{const c=localStorage.getItem('k5_c');if(c!=null){me.c=+c;pick.querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===me.c))}}catch(e){}
 function renderLvls(){const L=$('lvls');L.innerHTML='';for(let i=1;i<=8;i++){const b=document.createElement('button');b.textContent=i;b.disabled=i>unl;b.setAttribute('aria-pressed',i===soloL);b.setAttribute('aria-label','Մակարդակ '+i);b.onclick=()=>{soloL=i;renderLvls()};L.appendChild(b)}}
 soloL=unl;renderLvls();
@@ -507,4 +507,4 @@ $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
 window.K5={staff,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
-Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում են կերպարները… ${d}/${n}`}),loadFurniture()]).finally(()=>{$('loading').hidden=true});
+Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true});

@@ -3,30 +3,42 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+
+// models are stored compressed (meshopt geometry, WebP textures); one loader decodes them all
+const gltfLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 const loaded = {};          // key -> {scene, clips, cfg}
 const DEFAULT_ANIMS = {idle: /idle|stand/i, walk: /walk/i, talk: /talk/i, run: /run/i, sit: /sit/i};
 const SEAT_H = .5;   // chair seat height in the game world
 
-export async function loadModels(onProgress) {
-  let manifest = {};
-  try {
-    const r = await fetch('models/models.json', {cache: 'no-cache'});
-    if (r.ok) manifest = await r.json();
-  } catch (e) { /* no manifest: everyone uses drawings */ }
-  const keys = Object.keys(manifest).filter(k => !k.startsWith('_') && manifest[k] && manifest[k].file);
-  const loader = new GLTFLoader();
-  let done = 0;
-  await Promise.all(keys.map(k => new Promise(res => {
-    loader.load('models/' + manifest[k].file, g => {
+// Only what is needed is downloaded: at start the hospital staff and the given characters;
+// any other character when someone picks it or joins with it (ensureModel).
+let manifest = null;
+const pending = {};
+async function readManifest() {
+  if (manifest) return manifest;
+  try { const r = await fetch('models/models.json', {cache: 'no-cache'}); manifest = r.ok ? await r.json() : {}; } catch (e) { manifest = {}; }
+  return manifest;
+}
+export function ensureModel(k) {
+  if (loaded[k]) return Promise.resolve(true);
+  if (pending[k]) return pending[k];
+  return pending[k] = readManifest().then(m => {
+    const cfg = m[k];
+    if (!cfg || !cfg.file || k.startsWith('_')) return false;
+    return gltfLoader().loadAsync('models/' + cfg.file).then(g => {
       lockRoot(g.scene, g.animations || []);
-      loaded[k] = {scene: g.scene, clips: g.animations || [], cfg: manifest[k]};
-      onProgress && onProgress(++done, keys.length); res();
-    }, undefined, err => {
-      console.warn('Model failed to load:', k, err);
-      onProgress && onProgress(++done, keys.length); res();
-    });
-  })));
+      loaded[k] = {scene: g.scene, clips: g.animations || [], cfg};
+      return true;
+    }, err => { console.warn('Model failed to load:', k, err); return false; });
+  });
+}
+export async function loadModels(onProgress, chars = []) {
+  const m = await readManifest();
+  const keys = Object.keys(m).filter(k => !k.startsWith('_') && m[k] && m[k].file && (m[k].role || chars.includes(k)));
+  let done = 0;
+  await Promise.all(keys.map(k => ensureModel(k).then(() => onProgress && onProgress(++done, keys.length))));
   return Object.keys(loaded);
 }
 
@@ -59,7 +71,7 @@ const furnModels = {};
 export async function loadFurniture() {
   let list = {};
   try { const r = await fetch('models/furniture.json', {cache: 'no-cache'}); if (r.ok) list = await r.json(); } catch (e) { /* none */ }
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   await Promise.all(Object.entries(list).filter(([k, c]) => !k.startsWith('_') && c && c.file).map(([k, c]) => loader.loadAsync('models/furniture/' + c.file)
     .then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); furnModels[k] = {scene: g.scene, cfg: c}; })
     .catch(e => console.warn('Furniture model failed:', k, e))));

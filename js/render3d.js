@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
 import {footprint} from './layout.js';
 import {iconC} from './icons.js';
-import {makeModel, hasModel, makeFurnModel} from './models.js';
+import {makeModel, hasModel, makeFurnModel, ensureModel} from './models.js';
 
 const WH = 1.0;            // wall height (low "cut-away" walls so rooms stay visible)
 const PITCH = 30 * Math.PI / 180;   // camera tilt: low, close to the characters' eye level
@@ -17,7 +17,8 @@ const shade = (c, k) => {
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  // phones and tablets draw at most 1.5x: sharp enough, and much lighter for the GPU
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -153,8 +154,10 @@ export function createRenderer(canvas) {
 
   // ---------- furniture ----------
   const furnG = new THREE.Group(); scene.add(furnG);
-  let furnSig = '';
+  let furnSig = '', furnList = null;
   const buildFurn = list => {
+    if (list === furnList) return;           // unchanged since the last frame
+    furnList = list;
     const sig = JSON.stringify(list);
     if (sig === furnSig) return;
     furnSig = sig;
@@ -501,7 +504,9 @@ export function createRenderer(canvas) {
     // players
     for (const pl of v.players) {
       const p = pl.p;
-      const r = record('p:' + pl.id + ':' + p.c, () => makePlayer(p.c));
+      // the drawing stands in until this character's 3D model has downloaded, then it is swapped in
+      if (!hasModel(CH[p.c].id)) ensureModel(CH[p.c].id);
+      const r = record('p:' + pl.id + ':' + p.c + ':' + hasModel(CH[p.c].id), () => makePlayer(p.c));
       r.obj.position.set(p.x, 0, p.y);
       r.hit.scale.set(0, 0, 0);
       const anim = p.mv ? 'walk' : pl.sit ? 'sit' : pl.talk ? 'talk' : 'idle';
