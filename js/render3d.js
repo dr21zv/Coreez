@@ -2,7 +2,7 @@
 // this file only turns the current game state into a picture and answers "what did I tap?".
 import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
-import {footprint, ambulanceBay} from './layout.js';
+import {footprint, ambulanceBay, furn as furnFor} from './layout.js';
 import {iconC} from './icons.js';
 import {makeModel, hasModel, makeFurnModel, ensureModel} from './models.js';
 
@@ -88,12 +88,45 @@ export function createRenderer(canvas) {
         c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x * FP, y * FP + fs * .06);
         c.textBaseline = 'alphabetic';
       } else {
-        c.fillStyle = '#2b1f1799'; c.font = `700 ${Math.round(FP * .34 * (size || 1))}px "Noto Serif Armenian",serif`; c.textAlign = 'left';
-        c.fillText(t, x * FP, y * FP + FP * .25);
+        // room names go on open floor inside the room, away from the furniture and from the wall
+        // nearest the camera (which hides the row along it), so they can be read while playing
+        let fs = Math.round(FP * .4 * (size || 1)), spot = null;
+        for (let k = 0; k < 3 && !spot; k++, fs = Math.round(fs * .85)) {
+          c.font = `700 ${fs}px "Noto Serif Armenian",serif`;
+          spot = labelSpot(MAP[Math.floor(y)]?.[Math.floor(x)], c.measureText(t).width / FP + .3);
+        }
+        c.fillStyle = '#2b1f17a8'; c.textAlign = spot ? 'center' : 'left'; c.textBaseline = 'middle';
+        if (spot) c.fillText(t, spot[0] * FP, spot[1] * FP);
+        else { c.font = `700 ${Math.round(FP * .34 * (size || 1))}px "Noto Serif Armenian",serif`; c.fillText(t, x * FP, y * FP); }
+        c.textBaseline = 'alphabetic';
       }
     });
     floorTex.needsUpdate = true;
   };
+  // the best free strip of floor (w tiles long) in room `ch`: every tile it touches is this room and
+  // free of furniture (in either position of the movable wardrobe); nearest the room's middle, and
+  // not on the bottom row, which the wall in front of the camera covers
+  function labelSpot(ch, w) {
+    if (!ch || ch === '#') return null;
+    const busy = new Set();
+    for (const S of [{lvl: 1, f: {}}, {lvl: 2, f: {}}]) furnFor(S).forEach(o => { const {W, D} = footprint(o); for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) busy.add((o.x + i) + ',' + (o.y + j)); });
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === ch) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
+    if (x1 < 0 || w > x1 - x0) return null;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 - .3;
+    let best = null, bd = 1e9;
+    for (let ty = y0; ty < y1; ty++) {
+      if (y1 - y0 > 2 && ty === y1 - 1) continue;
+      for (let sx = x0; sx + w <= x1 + 1e-6; sx += .25) {
+        let ok = true;
+        for (let tx = Math.floor(sx); tx < Math.ceil(sx + w - 1e-6) && ok; tx++) if (MAP[ty][tx] !== ch || busy.has(tx + ',' + ty)) ok = false;
+        if (!ok) continue;
+        const d = Math.hypot(sx + w / 2 - cx, (ty + .5 - cy) * 1.4);
+        if (d < bd) { bd = d; best = [sx + w / 2, ty + .5]; }
+      }
+    }
+    return best;
+  }
   const floorTex = new THREE.CanvasTexture(floorCv);
   floorTex.colorSpace = THREE.SRGBColorSpace;
   floorTex.anisotropy = 4;
@@ -165,11 +198,13 @@ export function createRenderer(canvas) {
     plane(1.1, 3.2, '#cfc8bb', BAY.x + .5, -1.6, -.006);              // path from the kerb to the door
     // the bay: yellow box with the word painted on the road
     const bx = BAY.x + .5;
-    plane(3.4, .08, '#f2c14e', bx, -3.4, -.004); plane(3.4, .08, '#f2c14e', bx, -4.6, -.004);
-    plane(.08, 1.2, '#f2c14e', bx - 1.7, -4.0, -.004); plane(.08, 1.2, '#f2c14e', bx + 1.7, -4.0, -.004);
+    const px = bx + 1.6;                                              // where the van stops (see ambulance.js)
+    plane(3.2, .08, '#f2c14e', px, -3.4, -.004); plane(3.2, .08, '#f2c14e', px, -4.6, -.004);
+    plane(.08, 1.2, '#f2c14e', px - 1.6, -4.0, -.004); plane(.08, 1.2, '#f2c14e', px + 1.6, -4.0, -.004);
     const word = textTex('ՇՏԱՊՕԳՆՈՒԹՅՈՒՆ', '#0000', '#f2c14e', 44);
-    const wm = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 / word.userData.aspect), new THREE.MeshBasicMaterial({map: word, transparent: true, depthWrite: false}));
-    wm.rotation.x = -Math.PI / 2; wm.position.set(bx + 3.8, -.002, -4.0); out.add(wm);
+    if (document.fonts) document.fonts.ready.then(() => { const t = textTex('ՇՏԱՊՕԳՆՈՒԹՅՈՒՆ', '#0000', '#f2c14e', 44); word.image = t.image; word.needsUpdate = true; });
+    const wm = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.15)     /* stretched along the view, like real road lettering */, new THREE.MeshBasicMaterial({map: word, transparent: true, depthWrite: false}));
+    wm.rotation.x = -Math.PI / 2; wm.position.set(bx - 2.4, -.002, -5.9); out.add(wm);   // far lane beside the bay: past the wall's sight line, clear of the parked van
     // the emergency door: two glass leaves that slide apart, a red sign and a lamp
     const door = new THREE.Group(); door.position.set(bx, 0, .5); scene.add(door);
     box(door, .08, WH, .2, '#7a5f4b', -.5, WH / 2, 0); box(door, .08, WH, .2, '#7a5f4b', .5, WH / 2, 0);
