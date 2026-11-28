@@ -1,0 +1,23 @@
+<!doctype html><html lang="hy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ձայնի ստուգում</title>
+<!-- Listen to voice/<id>.mp3 next to its text. Usage: voice/check.html?from=110&to=144 -->
+<style>:root{--bg:#f3e8d6;--fg:#2b1f17;--card:#fff8ec;--line:#c9b6a0;--amb:#e8a93c}
+@media(prefers-color-scheme:dark){:root{--bg:#2a2019;--fg:#f3e8d6;--card:#3a2c21;--line:#5a4535}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 6px}ol{list-style:none;padding:0;display:grid;gap:8px;max-width:760px}
+li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:48px 1fr;gap:4px 10px;align-items:center}
+li b{font:700 16px system-ui}li p{margin:0}audio{grid-column:2;width:100%;height:36px}.miss{opacity:.5}
+button{font:600 14px system-ui;padding:8px 14px;border-radius:9px;border:2px solid var(--fg);background:var(--amb);cursor:pointer}</style></head>
+<body><h1 id="t">Ձայնի ստուգում</h1><p>Լսեք կտորները։ Եթե ձայնը չի համընկնում տեքստին, գրեք համարը։ <button id="all">▶ Բոլորը հերթով</button></p><ol id="list"></ol>
+<script>
+const q=new URLSearchParams(location.search),from=+(q.get('from')||1),to=+(q.get('to')||999);
+document.getElementById('t').textContent=`Ձայնի ստուգում · ${String(from).padStart(3,'0')}–${String(to).padStart(3,'0')}`;
+fetch('lines.json',{cache:'no-cache'}).then(r=>r.json()).then(L=>{
+  const ol=document.getElementById('list');
+  Object.keys(L).filter(k=>+k>=from&&+k<=to).sort().forEach(k=>{
+    const li=document.createElement('li'),b=document.createElement('b'),p=document.createElement('p'),a=document.createElement('audio');
+    b.textContent=k;p.textContent=L[k].text;a.controls=true;a.preload='none';a.src=k+'.mp3';a.onerror=()=>li.classList.add('miss');
+    li.append(b,p,a);ol.append(li)});
+  document.getElementById('all').onclick=()=>{const A=[...document.querySelectorAll('audio')];let i=0;const go=()=>{if(i>=A.length)return;const a=A[i++];a.scrollIntoView({block:'center'});a.onended=go;a.play().catch(go)};go()};
+});
+</script></body></html>
