@@ -372,7 +372,7 @@ function afterState(){
   hud();
   const E=$('end');
   if(S.done&&E.hidden){closeD();E.hidden=false;$('eT').textContent=S.lvl<8?'Մակարդակն անցած է':'Գլուխ 1-ն ավարտված է';
-    $('eP').innerHTML='';const c=document.createElement('div');c.className='clue';c.textContent=LV[S.lvl].clue;$('eP').appendChild(c);
+    $('eP').innerHTML='';const c=document.createElement('div');c.className='clue';c.textContent=LV[S.lvl].clue;speak(LV[S.lvl].clue);$('eP').appendChild(c);
     const B=$('eB');B.innerHTML='';
     if(S.lvl<8)btn(B,'Հաջորդ մակարդակ',1,()=>patch({reset:fresh(S.lvl+1)}));
     btn(B,'Գլխավոր էջ',0,goHome);
@@ -395,7 +395,7 @@ function btn(par,t,pri,fn){const b=document.createElement('button');b.textConten
 setInterval(()=>{if(!inGame||mode==='client'||S.t==null||S.done||S.fail)return;S.t--;if(S.t<=0){S.t=0;S.fail=true}if(mode==='host')net.bcast({k:'state',S});afterState()},1000);
 function enterGame(){inGame=true;R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
 function goHome(){
-  inGame=false;$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
+  inGame=false;stopVoice();$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
   if(net){try{net.close()}catch(e){}net=null}mode='solo';myId='me';P={};started=false;
   $('lobby').hidden=true;$('home').hidden=false;renderLvls();
 }
