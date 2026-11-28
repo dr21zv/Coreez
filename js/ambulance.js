@@ -63,7 +63,7 @@ export function createAmbulance(findPath, solid, getS) {
         van = {x: MW + 7, y: ROAD, rot: -Math.PI / 2, lights: true, doors: 0};
         st = {k: 'arrive', t: 0}; return;
       case 'arrive': {                                    // up the street, then pull in to the kerb
-        const tx = bx + .2;
+        const tx = bx + 1.6;                              // a little past the door, so its sign does not cover the van's lettering
         const dx = van.x - tx;
         const sp = Math.max(1.2, Math.min(SPEED, dx * 1.3));
         van.x = Math.max(tx, van.x - sp * dt);

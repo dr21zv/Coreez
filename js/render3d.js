@@ -178,32 +178,44 @@ export function createRenderer(canvas) {
     const leaf = x => { const m = box(door, .46, WH * .92, .05, '#bfe0ea', x, WH * .46, 0); m.material = glass; m.castShadow = false; return m; };
     const leaves = [leaf(-.23), leaf(.23)];
     plane(1, 1, '#cfc8bb', bx, .5, .002);                              // floor in the doorway
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({map: textTex('+ Շտապօգնություն', '#c0262b', '#fff'), depthWrite: false}));
-    sign.scale.set(1.5, 1.5 / sign.material.map.userData.aspect, 1); sign.position.set(0, WH + .4, 0); door.add(sign);
+    // the sign is a plate on the lintel (not floating above it), so it never covers the van behind
+    const signT = textTex('+ Շտապօգնություն', '#c0262b', '#fff');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25 / signT.userData.aspect), new THREE.MeshBasicMaterial({map: signT}));
+    sign.position.set(0, WH - .12, .515); door.add(sign);     // on the inner face of the wall
+    if (document.fonts) document.fonts.ready.then(() => { const t = textTex('+ Շտապօգնություն', '#c0262b', '#fff'); signT.image = t.image; signT.needsUpdate = true; });
     // the ambulance, built facing -x (it drives west along the street)
     const van = new THREE.Group(); van.visible = false; scene.add(van);
     const W2 = '#f4f6f7', RED = '#d8322e';
     box(van, 1.75, 1.05, 1.02, W2, .32, .72, 0);                     // box body
     box(van, .7, .62, .98, W2, -.85, .52, 0);                        // cab
     box(van, .5, .34, .99, '#bcd9e6', -.92, .98, 0).material = mat('#9fc6d8', {roughness: .2});   // windscreen band
-    box(van, 1.77, .14, 1.04, RED, .32, .62, 0);                     // red stripe
+    box(van, 1.77, .1, 1.04, RED, .32, .5, 0);                       // red stripe
     box(van, 2.48, .16, 1.0, '#3a3a3a', -.05, .22, 0);               // bumper line
     // on both sides: ՇԲՕ, Շտապ օգնություն and AMBULANCE under it, and a red cross by the rear doors
-    const sideC = document.createElement('canvas'); sideC.width = 512; sideC.height = 256;
-    const sideT = new THREE.CanvasTexture(sideC); sideT.colorSpace = THREE.SRGBColorSpace;
-    const drawSide = () => {
-      const x = sideC.getContext('2d'); x.clearRect(0, 0, 512, 256); x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = RED; x.font = '800 112px "Noto Sans Armenian",sans-serif'; x.fillText('ՇԲՕ', 256, 70);
-      x.font = '700 54px "Noto Sans Armenian",sans-serif'; x.fillText('Շտապ օգնություն', 256, 160);
-      x.fillStyle = '#1f4fa8'; x.font = '800 44px "Noto Sans",Arial,sans-serif'; x.fillText('A M B U L A N C E', 256, 222);
-      sideT.needsUpdate = true;
+    // lettering high up, where the wall in front never hides it: the sides read ՇԲՕ, Շտապ օգնություն
+    // and AMBULANCE, centred on the box body; the roof carries a big ՇԲՕ with a cross, read from above
+    const canvasTex = (w, h, draw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const paint = () => { const x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; draw(x); t.needsUpdate = true; };
+      paint(); if (document.fonts) document.fonts.ready.then(paint);
+      return t;
     };
-    drawSide(); if (document.fonts) document.fonts.ready.then(drawSide);
+    const sideT = canvasTex(640, 256, x => {
+      x.fillStyle = RED; x.font = '800 108px "Noto Sans Armenian",sans-serif'; x.fillText('ՇԲՕ', 320, 64);
+      x.font = '700 62px "Noto Sans Armenian",sans-serif'; x.fillText('Շտապ օգնություն', 320, 160);
+      x.fillStyle = '#1f4fa8'; x.font = '800 46px "Noto Sans",Arial,sans-serif'; x.fillText('A M B U L A N C E', 320, 226);
+    });
     for (const z of [-.515, .515]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .55), new THREE.MeshBasicMaterial({map: sideT, transparent: true}));
-      m.position.set(.2, .97, z); if (z < 0) m.rotation.y = Math.PI; van.add(m);
-      box(van, .28, .09, .02, RED, .98, .98, z); box(van, .09, .28, .02, RED, .98, .98, z);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.45, .58), new THREE.MeshBasicMaterial({map: sideT, transparent: true}));
+      m.position.set(.26, .9, z); if (z < 0) m.rotation.y = Math.PI; van.add(m);
     }
+    const roofT = canvasTex(512, 256, x => {
+      x.fillStyle = RED; x.fillRect(40, 103, 120, 50); x.fillRect(75, 68, 50, 120);
+      x.font = '800 150px "Noto Sans Armenian",sans-serif'; x.fillText('ՇԲՕ', 330, 134);
+    });
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .8), new THREE.MeshBasicMaterial({map: roofT, transparent: true}));
+    roof.rotation.x = -Math.PI / 2; roof.position.set(.36, 1.252, 0); van.add(roof);
     for (const [x, z] of [[-.75, -.47], [-.75, .47], [.75, -.47], [.75, .47]]) {
       const w = cyl(van, .2, .16, '#1e1e1e', x, .2, z, 14); w.rotation.x = Math.PI / 2;
     }
@@ -226,7 +238,7 @@ export function createRenderer(canvas) {
         const on = a.van.lights, ph = Math.floor(now * 4) % 2;
         lampR.material.emissiveIntensity = on && ph ? 2.2 : 0; lampB.material.emissiveIntensity = on && !ph ? 2.2 : 0;
         flash.intensity = on ? 2.5 : 0; flash.color.set(ph ? '#ff3b30' : '#2f7bff');
-        doorsR[0].rotation.y = a.van.doors * 1.9; doorsR[1].rotation.y = -a.van.doors * 1.9;
+        doorsR[0].rotation.y = -a.van.doors * 1.2; doorsR[1].rotation.y = a.van.doors * 1.2;   // swing out behind the van, clear of the lettering
       } else flash.intensity = 0;
       const want = a.open ? .44 : 0;
       leaves.forEach((l, i) => { const x = (i ? .23 : -.23) + (i ? want : -want); l.position.x += (x - l.position.x) * Math.min(1, dt * 6); });
