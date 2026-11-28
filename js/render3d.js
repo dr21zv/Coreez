@@ -416,6 +416,8 @@ export function createRenderer(canvas) {
 
   // ---------- NPC figures (simple chibi people) ----------
   const SKIN = '#f1c7a1';
+  let medicTex_;
+  const medicTexGet = () => medicTex_ || (medicTex_ = textTex('ՇԲՕ', '#0000', '#ffffff', 64));
   function makeNPC(look) {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     blob(root, .8);
@@ -442,7 +444,11 @@ export function createRenderer(canvas) {
     sph(head, .04, '#2b1f17', -.09, .05, .22); sph(head, .04, '#2b1f17', .09, .05, .22);
     if (look.steth) { const t = new THREE.Mesh(new THREE.TorusGeometry(.13, .018, 6, 16, Math.PI), mat('#3a4448')); t.position.set(0, .78, .19); t.rotation.z = Math.PI; body.add(t); }
     if (look.hurt) { const t = new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 18), mat('#ffffff')); t.rotation.x = Math.PI / 2; t.position.y = .08; head.add(t); }
-    if (look.medic) for (const y of [.58, .76]) cyl(body, .212, .05, '#e9f06b', 0, y, 0, 18);   // reflective bands
+    if (look.medic) {                    // paramedic: a reflective band and ՇԲՕ across the back
+      cyl(body, .212, .045, '#e9f06b', 0, .5, 0, 18);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34 / medicTexGet().userData.aspect), new THREE.MeshBasicMaterial({map: medicTexGet(), transparent: true}));
+      t.position.set(0, .7, -.212); t.rotation.y = Math.PI; body.add(t);
+    }
     if (look.cap === 'nurse') { box(head, .3, .12, .2, '#ffffff', 0, .27, .02); box(head, .04, .08, .01, '#d8322e', 0, .27, .125); box(head, .1, .03, .01, '#d8322e', 0, .27, .126); }
     if (look.cap === 'guard') { cyl(head, .27, .12, '#22304a', 0, .24, 0); box(head, .3, .03, .18, '#22304a', 0, .19, .2); box(head, .07, .06, .02, '#e8a93c', 0, .26, .27); }
     if (look.lie) { body.rotation.x = -Math.PI / 2; body.position.set(0, .58, -.5); }

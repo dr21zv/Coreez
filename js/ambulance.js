@@ -3,7 +3,7 @@
 // there and drive away. The patient gets up, sits a while, then leaves. Decorative, on each device.
 import {ambulanceBay, floorSpots, allSeats, roomAt, MW} from './layout.js';
 
-const MEDIC = {c: '#2f7d5b', h: '#2a1b12', medic: 1}, MEDIC2 = {c: '#2f7d5b', h: '#5b3a22', medic: 1};
+const MEDIC = {c: '#c62828', h: '#2a1b12', medic: 1}, MEDIC2 = {c: '#c62828', h: '#5b3a22', medic: 1};   // red jackets, ՇԲՕ on the back
 const PAT = [{c: '#9cc3df', h: '#2a1b12'}, {c: '#e8c39e', h: '#5b3a22'}, {c: '#c9b6de', h: '#1c1512'}, {c: '#a9d1c2', h: '#8a8a8a'}];
 const MEDIC_LINES = ['Ճանապարհ տվեք, հիվանդ ենք բերում։', 'Ավտովթար է եղել, բայց վիճակը կայուն է։', 'Ընդունարան, մեր հիվանդին ընդունեք, խնդրում եմ։', 'Ճնշումը նորմալ է, գիտակցությունը պարզ։'];
 const PAT_LINES = ['Գլուխս դեռ պտտվում է…', 'Ձեռքս ցավում է, բայց կապրեմ։', 'Ե՞րբ կզննի բժիշկը։'];
