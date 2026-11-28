@@ -39,5 +39,11 @@
     "stretch": true,
     "fill": 0.96,
     "height": 1.2
+  },
+  "counter": {
+    "file": "nurse_station.glb",
+    "stretch": true,
+    "fill": 0.98,
+    "height": 0.85
   }
 }

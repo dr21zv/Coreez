@@ -78,7 +78,7 @@ export const DEFAULT_LAYOUT = {
     {id: 'desk', x: 2, y: 1, w: 2, d: 2, k: 'desk'}, {id: 'ward', x: 5, y: 1, w: 1, k: 'ward'}, {id: 'plantA', x: 8, y: 1, w: 1, k: 'plant'}, {id: 'plantB', x: 19, y: 1, w: 1, k: 'plant'},
     {id: 'cab22', x: 22, y: 1, w: 1, k: 'cab'}, {id: 'cab23', x: 23, y: 1, w: 1, k: 'cab'}, {id: 'cab25', x: 25, y: 1, w: 1, k: 'cab'}, {id: 'cab26', x: 26, y: 1, w: 1, k: 'cab'},
     {id: 'ana', x: 2, y: 6, w: 2, k: 'ana'}, {id: 'labCart', x: 6, y: 10, w: 1, k: 'drawer'}, {id: 'micro', x: 5, y: 6, w: 1, k: 'micro'}, {id: 'shelfL', x: 1, y: 11, w: 2, k: 'shelfL'},
-    {id: 'counter', x: 12, y: 6, w: 3, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'vitals1', x: 19, y: 9, w: 1, k: 'vitals'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
+    {id: 'counter', x: 11, y: 6, w: 4, k: 'counter'}, {id: 'board', x: 9, y: 6, w: 1, k: 'board'}, {id: 'bed', x: 17, y: 10, w: 2, k: 'bed'}, {id: 'vitals1', x: 19, y: 9, w: 1, k: 'vitals'}, {id: 'plantC', x: 8, y: 11, w: 1, k: 'plant'},
     {id: 'sh22', x: 22, y: 6, w: 1, k: 'shelf'}, {id: 'sh24', x: 24, y: 6, w: 1, k: 'shelf'}, {id: 'sh26', x: 26, y: 6, w: 1, k: 'shelf'}, {id: 'safe', x: 26, y: 9, w: 1, k: 'safe'},
     {id: 'coat', x: 1, y: 1, w: 1, k: 'coat'}, {id: 'bin', x: 6, y: 4, w: 1, k: 'bin'}, {id: 'bench', x: 10, y: 1, w: 2, k: 'chairs'}, {id: 'poster', x: 16, y: 1, w: 1, k: 'poster'},
     {id: 'ext', x: 17, y: 1, w: 1, k: 'ext'}, {id: 'fridge', x: 6, y: 6, w: 1, k: 'fridge'}, {id: 'chairs', x: 15, y: 6, w: 2, k: 'chairs'}, {id: 'cooler', x: 19, y: 6, w: 1, k: 'cooler'},

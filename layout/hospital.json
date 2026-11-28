@@ -57,7 +57,7 @@
     {"id":"labCart","x":6,"y":10,"w":1,"k":"drawer"},
     {"id":"micro","x":5,"y":6,"w":1,"k":"micro"},
     {"id":"shelfL","x":1,"y":11,"w":2,"k":"shelfL"},
-    {"id":"counter","x":12,"y":6,"w":3,"k":"counter"},
+    {"id":"counter","x":11,"y":6,"w":4,"k":"counter"},
     {"id":"board","x":9,"y":6,"w":1,"k":"board"},
     {"id":"bed","x":17,"y":10,"w":2,"k":"bed"},
     {"id":"vitals1","x":19,"y":9,"w":1,"k":"vitals"},
