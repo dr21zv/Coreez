@@ -104,3 +104,57 @@ button:disabled{opacity:.45;cursor:default}
 /* the one big action button */
 #actB{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));background:var(--amb);border-color:var(--esp);font-size:16px;min-height:54px;padding:0 24px;border-radius:27px;box-shadow:0 4px 0 #0005;max-width:min(420px,56vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){#actB{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);max-width:80vw}#cap{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 142px)}}
+/* ---- two kinds of text: a person talking (.say) and the game commenting (.narr) ----
+   .say  : warm parchment speech bubble, round portrait in the speaker's colour, name + role, tail up to the world
+   .narr : dark case-file card, amber icon tile, ruled paper lines, no tail */
+#dHead,#cap{--spk:var(--esp)}
+#dHead{gap:12px;margin-bottom:2px}
+.who{display:flex;flex-direction:column;min-width:0}
+.who small{font:700 11px/1.2 "Noto Sans Armenian",sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+#dRole:empty,#cRole:empty{display:none}
+#dRole,#cRole{align-self:flex-start;margin-top:3px;font:600 12px/1 "Noto Sans Armenian",sans-serif;padding:4px 9px;border-radius:999px}
+#dAv,#cAv{display:grid;place-items:center;flex:none}
+#dAv svg,#cAv svg{width:24px;height:24px}
+/* dialog: person */
+#dlg.say{padding-top:30px}
+#dlg.say .box{position:relative;overflow:visible;max-height:none;background:#fffaf0;border:3px solid var(--esp);border-left:10px solid var(--spk);border-radius:22px 22px 22px 6px;box-shadow:0 6px 0 #0005,inset 0 0 0 2px #fff}
+#dlg.say .box::before{content:"";position:absolute;left:34px;top:-19px;border:16px solid transparent;border-bottom:16px solid var(--esp);border-top:0;border-width:0 14px 18px 14px}
+#dlg.say .box::after{content:"";position:absolute;left:38px;top:-13px;border-style:solid;border-color:transparent transparent #fffaf0;border-width:0 10px 14px 10px}
+#dlg.say #dAv{width:54px;height:54px;font-size:24px;border:3px solid #fff;box-shadow:0 0 0 3px var(--spk),0 3px 0 3px #0003}
+#dlg.say .who small{color:var(--spk)}
+#dlg.say #dWho{font-size:22px}
+#dlg.say #dRole{background:var(--spk);color:#fff}
+#dlg.say #dTxt{position:relative;max-height:34vh;overflow:auto;font-size:17px;padding-left:26px;font-style:italic}
+#dlg.say #dTxt::before{content:"«";position:absolute;left:0;top:-10px;font:900 40px/1 "Noto Serif Armenian",serif;color:var(--spk);opacity:.55}
+/* dialog: game commentary */
+#dlg.narr .box{position:relative;color:#f1e7d4;border:2px solid #e8a93c99;border-radius:10px;
+  background:repeating-linear-gradient(#0000 0 27px,#ffffff0d 27px 28px),linear-gradient(160deg,#25343a,#18232a);
+  box-shadow:0 6px 0 #0007,inset 0 4px 0 var(--amb)}
+#dlg.narr #dAv{width:44px;height:44px;border-radius:10px;background:var(--amb);color:#1b252b;border:0;box-shadow:0 3px 0 #0006}
+#dlg.narr .who small{color:var(--amb)}
+#dlg.narr #dWho{font-size:19px;color:#fff3e2}
+#dlg.narr #dTxt{font-size:16px;border-left:3px dashed #e8a93c66;padding-left:12px}
+#dlg.narr button{background:#f1e7d4;border-color:#f1e7d4}
+#dlg.narr button.pri,#dlg.narr #dMore{background:var(--amb);border-color:var(--amb);color:#1b252b}
+#dlg.narr #dOpts .num{background:#1b252b;color:var(--amb)}
+#dlg.narr .ck[aria-pressed=true]{background:var(--teal);border-color:#bfe3da;color:#fff}
+#dlg.narr #dX input{background:#0f171b;color:var(--amb);border-color:var(--amb)}
+#dlg.narr .ref,#dlg.narr .sigs svg{background:#fff;border-radius:8px}
+#dlg.narr .ref{color:var(--esp);padding:6px 10px}
+/* captions (do not stop the game) */
+#cap{display:flex;gap:10px;align-items:flex-start}
+#cap .who{flex:1}
+#cWho{margin-bottom:0}
+#cTxt{display:block;margin-top:4px}
+#cap.say{background:#fffaf0f5;color:var(--esp);border:2px solid var(--esp);border-left:8px solid var(--spk);border-radius:18px 18px 18px 4px}
+#cap.say::after{content:"";position:absolute;left:22px;bottom:-14px;border-style:solid;border-color:var(--esp) transparent transparent;border-width:14px 10px 0 10px}
+#cap.say #cAv{width:38px;height:38px;border-radius:50%;color:#fff;font:800 17px "Noto Serif Armenian",serif;border:2px solid #fff;box-shadow:0 0 0 2px var(--spk)}
+#cap.say #cWho{color:var(--esp);font-size:15px}
+#cap.say #cRole{background:var(--spk);color:#fff;font-size:11px;padding:3px 8px}
+#cap.say #cTxt{font-style:italic}
+#cap.narr{color:#f1e7d4;border:2px solid #e8a93c99;border-radius:10px;background:linear-gradient(160deg,#25343af2,#18232af2);box-shadow:0 4px 0 #0006,inset 0 3px 0 var(--amb)}
+#cap.narr #cAv{width:34px;height:34px;border-radius:8px;background:var(--amb);color:#1b252b}
+#cap.narr #cAv svg{width:20px;height:20px}
+#cap.narr #cWho{color:var(--amb)}
+@media (prefers-reduced-motion:no-preference){#dlg:not([hidden]) .box{animation:dIn .18s ease-out}}
+@keyframes dIn{from{transform:translateY(12px);opacity:.4}to{transform:none;opacity:1}}

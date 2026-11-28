@@ -53,10 +53,34 @@ const mine=()=>S.items.filter(i=>i.h===myId),has=x=>S.items.some(i=>i.h===myId&&
 // Plain descriptions of things use note(): a caption that does not stop the game.
 let dlgOpen=false,dlgNext=null;const dlg=$('dlg');
 const spkColor=w=>{let h=0;for(const c of w)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 38% 38%)`};
+// Two looks, so a glance tells them apart: a person speaking (speech bubble, portrait, name and role)
+// or the game commenting (dark case-file card with an icon: what you see, results, hints, choices).
+const PEOPLE=new Set(['Տիգրան','Այցելու','Աշխատակից','Հիվանդ','Մայրիկ']);
+const NARR_TEXT=new Set();               // person-named dialogs whose text is the narrator's (triage descriptions)
+TRI.forEach(p=>NARR_TEXT.add(p[0]));
+function kindOf(who){const b=who.split(/[,·]/)[0].trim();return !NARR_TEXT.has(who)&&(PEOPLE.has(b)||/^Դոկտոր /.test(b)||/, \d+ տ\./.test(who))?'say':'narr'}
+const ICO={look:'<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 20 20"/>',
+  lab:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
+  hint:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>',
+  med:'<path d="M6 3v6a5 5 0 0 0 10 0V3"/><circle cx="18" cy="15" r="2.5"/><path d="M11 14v2a5 5 0 0 0 7 1.5"/>',
+  lock:'<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+function narrIcon(who){const k=/Հուշում/.test(who)?'hint':/Արդյունք|Անալիզատոր/.test(who)?'lab':/Ախտորոշում|Բուժում/.test(who)?'med':/կողպեք|Կողպված|պահարան|Պահարան/.test(who)?'lock':who==='Մենյու'?'menu':'look';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg>`}
+function setSpeaker(root,av,whoEl,roleEl,who){
+  const kind=kindOf(who),[name,...rest]=who.split(/,\s*/);
+  root.classList.toggle('say',kind==='say');root.classList.toggle('narr',kind==='narr');
+  if(kind==='say'){whoEl.textContent=name;roleEl.textContent=rest.join(', ');const col=spkColor(name.trim());
+    av.textContent=(name.trim()[0]||'?').toUpperCase();av.style.background=col;root.style.setProperty('--spk',col)}
+  else{whoEl.textContent=who;roleEl.textContent='';av.innerHTML=narrIcon(who);av.style.background='';root.style.removeProperty('--spk')}
+  return kind;
+}
 function openD(who,text,opts,extra,onNext){
   hideCap();
-  dlgOpen=true;dlg.hidden=false;$('dWho').textContent=who;$('dTxt').textContent=text;
-  const av=$('dAv');av.textContent=(who.trim()[0]||'?').toUpperCase();av.style.background=spkColor(who.split(/[,·]/)[0].trim());
+  dlgOpen=true;dlg.hidden=false;
+  const kind=setSpeaker(dlg,$('dAv'),$('dWho'),$('dRole'),who);
+  $('dTag').textContent=kind==='say'?'Խոսում է':'Խաղի մեկնաբանություն';
+  $('dTxt').textContent=kind==='say'?text.replace(/^«([\s\S]*)»$/,'$1'):text;
   const X=$('dX');X.innerHTML='';if(extra)extra(X);
   const O=$('dOpts');O.innerHTML='';
   opts.forEach((o,i)=>{const b=document.createElement('button');if(o.pri)b.className='pri';const n=document.createElement('span');n.className='num';n.textContent=i+1;b.append(n,o.t);b.onclick=o.fn;O.appendChild(b)});
@@ -73,7 +97,8 @@ dlg.addEventListener('click',e=>{if(dlgNext&&!e.target.closest('button,input'))n
 // captions: who + what, fades by itself (or when the recording ends); tap to dismiss
 let capT;
 function note(who,text){
-  $('cWho').textContent=who;$('cTxt').textContent=text;$('cap').classList.add('on');clearTimeout(capT);
+  const kind=setSpeaker($('cap'),$('cAv'),$('cWho'),$('cRole'),who);
+  $('cTxt').textContent=kind==='say'?text.replace(/^«([\s\S]*)»$/,'$1'):text;$('cap').classList.add('on');clearTimeout(capT);
   const t=Math.max(3500,text.length*70);
   capT=setTimeout(hideCap,speak(text,()=>{clearTimeout(capT);capT=setTimeout(hideCap,900)})?t*3:t);
 }
@@ -312,6 +337,7 @@ function ents(){
     if(l===8){const sm=mine().map(i=>i.n).filter(x=>x.startsWith('Նմուշ'));if(!sm.length)return toast('Նմուշ չկա');patch({rem:sm,add:sm.map(x=>x.replace('Նմուշ','Արդյունք'))});return toast('Արյան խումբը որոշված է։ Արդյունքը տար հիվանդին')}
     say('Անալիզատոր','Անալիզատորը պատրաստ է աշխատանքի։');
   },(l===3&&f.ex&&!f.lab)||(l===5&&f.g1&&!f.g2)||(l===6&&f.pill&&!f.res)||false);
+  E.forEach(e=>{if(e.ty==='npc'&&e.name)PEOPLE.add(e.name)});
   return E;
 }
 
