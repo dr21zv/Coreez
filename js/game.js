@@ -526,7 +526,7 @@ $('codeI').onkeydown=e=>{if(e.key==='Enter')$('joinB').click()};
 // ---------- home ----------
 let soloL=1;
 const pick=$('pick');
-pick.innerHTML=CH.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===me.c}"><span class="ph"></span>${c.n}</button>`).join('');
+pick.innerHTML=CH.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===me.c}"><span class="ph" data-c="${c.id}"></span>${c.n}</button>`).join('');
 pick.querySelectorAll('.ph').forEach((p,i)=>p.style.backgroundImage=`url(assets/chars/${CH[i].id}/stand.webp)`);
 pick.onclick=e=>{const b=e.target.closest('button');if(!b)return;me.c=+b.dataset.i;ensureModel(CH[me.c].id);try{localStorage.setItem('k5_c',me.c)}catch(err){}pick.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 try{const c=localStorage.getItem('k5_c');if(c!=null){me.c=+c;pick.querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===me.c))}}catch(e){}
