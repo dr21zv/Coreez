@@ -433,11 +433,11 @@ function itemMenu(k){
 }
 function btn(par,t,pri,fn){const b=document.createElement('button');b.textContent=t;if(pri)b.className='pri';b.onclick=fn;par.appendChild(b)}
 setInterval(()=>{if(!inGame||mode==='client'||S.t==null||S.done||S.fail)return;S.t--;if(S.t<=0){S.t=0;S.fail=true}if(mode==='host')net.bcast({k:'state',S});afterState()},1000);
-function enterGame(){inGame=true;menuBg(false);R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
+function enterGame(){inGame=true;menuBg(false);chatPlace(mode==='solo'?'off':'game');R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
 function goHome(){
   inGame=false;stopVoice();$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
   if(net){try{net.close()}catch(e){}net=null}mode='solo';myId='me';P={};started=false;
-  $('lobby').hidden=true;$('home').hidden=false;menuBg(true);renderLvls();
+  $('lobby').hidden=true;$('home').hidden=false;menuBg(true);renderLvls();chatPlace('off');
 }
 $('hintB').onclick=()=>{if(S.done||S.fail)return;if(S.t!=null)ask('Հուշում','Հուշումը կխլի 20 վայրկյան։ Վերցնե՞լ։',['Այո, պետք է','Ոչ, ինքներս կգտնենք'],k=>{if(k===0){patch({dt:-20});say('Հուշում',objective())}});else say('Հուշում',objective())};
 $('menuB').onclick=()=>openD('Մենյու',mode==='solo'?'Խաղը դադարեցված չէ, ժամաչափը շարունակում է աշխատել։':'Սենյակի կոդը՝ '+room,[
@@ -476,7 +476,7 @@ function loop(now){
       if(b.dataset.l!==label){b.dataset.l=label;b.textContent=label;b.hidden=!show}}
     const cs=CASES[S.lvl],many=Object.keys(P).length>1;
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
-      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
+      players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',say:many?sayOf(id):'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
       darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>roomAt(p.x,p.y)==='a'&&S.items.some(i=>i.h===id&&i.n==='Լապտեր'))?roomBox('a'):null,
       dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null,amb:ambu.view()},dt);
     if(tapFx&&performance.now()-tapFx.t>450)tapFx=null;
@@ -487,13 +487,52 @@ requestAnimationFrame(loop);
 setInterval(()=>{if(!net||(mode==='client'&&!inGame))return;const p={c:me.c,x:+me.x.toFixed(2),y:+me.y.toFixed(2),dir:me.dir,mv:me.mv,sit:!!me.seat};
   if(mode==='client')net.send({k:'me',p});else{const out={};Object.entries(P).forEach(([id,q])=>out[id]={c:q.c,x:q===me?p.x:q.tx??q.x,y:q===me?p.y:q.ty??q.y,dir:q.dir,mv:q.mv,sit:q===me?p.sit:q.sit});net.bcast({k:'pl',P:out})}},100);
 
+// ---------- chat (online rooms) ----------
+// Messages go to the host, which numbers nothing and simply passes each one on to everybody.
+// The panel lives in the lobby while waiting and over the game while playing; recent lines also
+// show as a bubble above the player who wrote them.
+const CHAT_Q=['Արի՛ այստեղ','Գտա՛','Օգնի՛ր','Սպասի՛ր','Ո՞ւր ես','Լավ 👍'];
+let chatLog=[],chatOpen=false,unread=0;const said={};
+const chatEl=$('chat'),chatLogEl=$('chatLog'),chatI=$('chatI');
+CHAT_Q.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>sendChat(t);$('chatQ').appendChild(b)});
+function chatLine(m){
+  const d=document.createElement('div');d.className='msg'+(m.from===myId?' mine':'');
+  const n=document.createElement('b');n.textContent=m.from===myId?'Դու':(CH[m.c]||CH[0]).n;n.style.color=spkColor((CH[m.c]||CH[0]).n).replace('38%)','62%)');
+  const t=document.createElement('span');t.textContent=m.t;d.append(n,t);return d;
+}
+function chatAdd(m){
+  chatLog.push(m);if(chatLog.length>80)chatLog.shift();said[m.from]={t:m.t,at:performance.now()};
+  const d=chatLine(m);chatLogEl.appendChild(d);while(chatLogEl.children.length>80)chatLogEl.firstChild.remove();
+  chatLogEl.scrollTop=chatLogEl.scrollHeight;
+  if(!chatOpen&&inGame){d.classList.add('fresh');setTimeout(()=>d.classList.remove('fresh'),7000);if(m.from!==myId){unread++;$('chatN').textContent=unread;$('chatN').hidden=false}}
+}
+function sendChat(t){
+  t=String(t).trim().slice(0,140);if(!t||!net)return;
+  const m={from:myId,c:me.c,t};
+  if(mode==='host'){chatAdd(m);net.bcast({k:'chat',m})}else net.send({k:'chat',m});
+}
+$('chatF').onsubmit=e=>{e.preventDefault();sendChat(chatI.value);chatI.value='';if(inGame&&matchMedia('(pointer: coarse)').matches)setChat(false)};
+function setChat(on){chatOpen=on;chatEl.classList.toggle('open',on);if(on){unread=0;$('chatN').hidden=true;chatLogEl.scrollTop=chatLogEl.scrollHeight;chatI.focus()}else chatI.blur()}
+$('chatB').onclick=()=>setChat(!chatOpen);
+chatI.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();setChat(false)}});
+// Enter opens the chat during an online game (Space / E still use things)
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!inGame||mode==='solo'||dlgOpen||e.key!=='Enter')return;e.preventDefault();e.stopImmediatePropagation();setChat(true)},true);
+// where the panel sits: inside the lobby page while waiting, over the game while playing
+function chatPlace(where){
+  if(where==='off'){chatEl.hidden=true;$('chatB').hidden=true;setChat(false);return}
+  chatEl.hidden=false;
+  if(where==='lobby'){$('lobby').querySelector('.wrap').appendChild(chatEl);chatEl.className='lobby open';chatOpen=true;$('chatB').hidden=true}
+  else{$('app').appendChild(chatEl);chatEl.className='game';chatOpen=false;$('chatB').hidden=false}
+}
+const sayOf=id=>{const s=said[id];return s&&performance.now()-s.at<6000?s.t:''};
+
 // ---------- network ----------
 let room='';
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:4},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
 const useBC=location.hash==='#bc';
 function openNet(isHost,code){
   if(!useBC&&typeof Peer==='undefined'){$('netNote').textContent='Օնլայն խաղը այստեղ չի աշխատում։ Տեղադրիր խաղը GitHub Pages-ում և բաց արա այնտեղից։';return}
-  room=code;mode=isHost?'host':'client';P={};started=false;
+  room=code;mode=isHost?'host':'client';P={};started=false;chatLog=[];chatLogEl.innerHTML='';unread=0;Object.keys(said).forEach(k=>delete said[k]);chatPlace('lobby');
   $('home').hidden=true;$('lobby').hidden=false;$('codeT').textContent=code;$('startB').hidden=!isHost;$('lobMsg').textContent='Միանում ենք…';$('plist').innerHTML='';
   const tm=setTimeout(()=>{if(!$('lobby').hidden&&$('lobMsg').textContent==='Միանում ենք…')$('lobMsg').textContent='Միացումը երկար է տևում։ Ստուգիր ինտերնետը և կոդը։'},12000);
   net=(useBC?netBC:netPeer)(code,isHost,isHost?hostMsg:clientMsg,(st,x)=>{
@@ -504,12 +543,14 @@ function openNet(isHost,code){
 }
 function lobbyList(){const L=$('plist');L.innerHTML='';Object.entries(P).forEach(([id,p])=>{const li=document.createElement('li');li.textContent=CH[p.c].n+(id===myId?' (դու)':'')+(id==='host'?' · սենյակի տեր':'');L.appendChild(li)})}
 function hostMsg(d,from){
+  if(d.k==='chat'){const m={from,c:P[from]?P[from].c:(d.m.c|0),t:String(d.m.t||'').slice(0,140)};if(m.t.trim()){chatAdd(m);net.bcast({k:'chat',m})}}
   if(d.k==='join'){P[from]=P[from]||{c:0,x:13,y:9,dir:1,mv:false,tx:13,ty:9};if(started)net.bcast({k:'start',S});lobbyList()}
   if(d.k==='me'){const q=P[from]||(P[from]={x:d.p.x,y:d.p.y});q.c=d.p.c;q.tx=d.p.x;q.ty=d.p.y;q.dir=d.p.dir;q.mv=d.p.mv;q.sit=d.p.sit;if(!inGame)lobbyList()}
   if(d.k==='patch'){apply(d.p);net.bcast({k:'state',S});afterState()}
   if(d.k==='leave'){const q=P[from];S.items.forEach(i=>{if(i.h===from){i.h=null;i.x=q?q.x:13;i.y=q?q.y:9}});net.bcast({k:'state',S});delete P[from];lobbyList();if(inGame)toast('Խաղացողը դուրս եկավ')}
 }
 function clientMsg(d){
+  if(d.k==='chat'&&d.m)chatAdd(d.m);
   if(d.k==='start'){S=d.S;if(inGame)afterState();else enterGame()}
   if(d.k==='state'){S=d.S;afterState()}
   if(d.k==='pl'){Object.keys(P).forEach(id=>{if(id!==myId&&!d.P[id])delete P[id]});

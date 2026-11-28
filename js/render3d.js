@@ -688,6 +688,18 @@ export function createRenderer(canvas) {
         }
         r.tag.position.y = r.model ? 1.85 : 1.62 * STRETCH + .1; r.tag.visible = true;
       } else if (r.tag) r.tag.visible = false;
+      // chat bubble above the head for a few seconds after the player writes
+      const say = pl.say ? (pl.say.length > 38 ? pl.say.slice(0, 37) + '…' : pl.say) : '';
+      if (say !== (r.sayT || '')) {
+        if (r.say) { r.obj.remove(r.say); r.say.material.map.dispose(); r.say.material.dispose(); r.say = null; }
+        r.sayT = say;
+        if (say) {
+          const tt = textTex(say, '#fff8ecf2', '#2b1f17', 34);
+          r.say = new THREE.Sprite(new THREE.SpriteMaterial({map: tt, depthTest: false})); r.say.renderOrder = 12;
+          r.say.scale.set(.19 * tt.userData.aspect, .19, 1); r.obj.add(r.say);
+        }
+      }
+      if (r.say) r.say.position.y = (r.model ? 1.85 : 1.62 * STRETCH + .1) + .27 + Math.sin(now * 3) * .02;
     }
     live.forEach(r => { if (!r.seen) drop(r); });
 

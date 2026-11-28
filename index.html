@@ -17,7 +17,7 @@
   <div class="hud" id="hud" hidden>
     <div class="pane" id="obj"><b id="lvlT"></b><div id="objT"></div></div>
     <div class="pane" id="timer" hidden></div>
-    <button id="hintB">Հուշում</button><button id="menuB">Մենյու</button>
+    <button id="hintB">Հուշում</button><button id="chatB" hidden aria-label="Չատ">Չատ<span id="chatN" hidden></span></button><button id="menuB">Մենյու</button>
   </div>
   <div id="zoom" hidden><button id="zIn" aria-label="Մոտեցնել">+</button><button id="zOut" aria-label="Հեռացնել">−</button></div>
   <div id="joy" hidden><i></i></div>
@@ -27,6 +27,14 @@
   <div class="sheet" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dWho"><div id="dHead"><span id="dAv" aria-hidden="true"></span><div class="who"><small id="dTag"></small><b id="dWho"></b><span id="dRole"></span></div></div><p id="dTxt"></p><div id="dX"></div><div id="dOpts"></div><button id="dMore" class="pri">Շարունակել ▸</button></div></div>
   <div id="cap" role="status"><span id="cAv" aria-hidden="true"></span><div class="who"><b id="cWho"></b><span id="cRole"></span><span id="cTxt"></span></div></div>
   <button id="actB" hidden></button>
+  <!-- chat with the other players (online rooms only) -->
+  <div id="chat" hidden>
+    <div id="chatLog" role="log" aria-live="polite"></div>
+    <div id="chatBox">
+      <div id="chatQ"></div>
+      <form id="chatF"><input id="chatI" maxlength="140" autocomplete="off" placeholder="Գրիր ընկերներիդ…" aria-label="Հաղորդագրություն"><button class="pri" aria-label="Ուղարկել">➤</button></form>
+    </div>
+  </div>
   <div class="endc" id="end" hidden><div class="box"><h2 id="eT"></h2><p id="eP"></p><div class="row" id="eB"></div></div></div>
 
   <!-- gameplay footage behind the intro, the character choice and the lobby -->

@@ -231,3 +231,35 @@ button.big:not(:disabled):active{transform:translateY(2px);box-shadow:0 2px 0 #0
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(max-width:600px){.note{padding:12px 14px 12px 42px}.note::before{font-size:44px;left:10px}.note .motto{font-size:15.5px}.feats li svg{width:22px;height:22px}}
 @media(max-width:600px){.brand{flex-wrap:nowrap;gap:8px}.logo{font-size:12px;letter-spacing:.16em;gap:7px}.logo i{width:22px;height:22px;border-radius:6px}.logo i::before{left:9px;top:5px;width:4px;height:12px}.logo i::after{left:5px;top:9px;width:12px;height:4px}.by{font-size:11px;padding:4px 9px;white-space:nowrap}}
+/* ---- chat (online rooms) ---- */
+#chatB{pointer-events:auto;min-height:40px;padding:0 12px;position:relative}
+#chatN{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:800 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px #fff8ec}
+#chat .msg{display:flex;gap:6px;align-items:baseline;padding:5px 9px;border-radius:10px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+#chat .msg b{flex:none;font:700 13px "Noto Serif Armenian",serif}
+#chat .msg.mine b{color:var(--amb)!important}
+#chatLog{display:grid;gap:4px;align-content:end}
+#chatQ{display:flex;flex-wrap:wrap;gap:6px}
+#chatQ button{min-height:32px;padding:0 10px;font-size:13px;border-radius:16px;background:#3a2c21;color:#f3e8d6;border:1px solid #e8a93c66}
+#chatQ button:hover{border-color:var(--amb)}
+#chatF{display:flex;gap:6px}
+#chatI{flex:1;min-height:42px;padding:0 12px;border-radius:21px;border:2px solid #5a4535;background:#fff8ec;color:var(--esp);font:500 15px "Noto Sans Armenian",sans-serif}
+#chatI:focus-visible{outline:3px solid var(--amb);outline-offset:1px}
+#chatF button{min-height:42px;width:46px;padding:0;border-radius:21px;font-size:16px;background:var(--amb);color:var(--esp);border-color:var(--amb)}
+#chatBox{display:grid;gap:8px}
+/* in the lobby: a panel on the page */
+#chat.lobby{margin-top:18px;max-width:560px;background:#2b1f17d9;border:1px solid #e8a93c55;border-radius:14px;padding:12px;display:grid;gap:10px}
+#chat.lobby::before{content:"Չատ";font:700 15px "Noto Serif Armenian",serif;color:var(--amb)}
+#chat.lobby #chatLog{max-height:200px;min-height:60px;overflow:auto}
+#chat.lobby .msg{background:#3a2c21;color:#f3e8d6}
+/* in the game: recent lines float bottom-left; the button or Enter opens the full panel */
+#chat.game{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 108px);width:min(380px,calc(100vw - 20px));display:grid;gap:8px;pointer-events:none}
+#chat.game #chatBox{display:none}
+#chat.game .msg{background:#2b1f17e0;color:#fff3e2;box-shadow:0 2px 0 #0005;justify-self:start}
+#chat.game:not(.open) .msg:not(.fresh){display:none}
+#chat.game:not(.open) .msg.fresh{animation:chatIn .25s ease-out}
+#chat.game.open{pointer-events:auto;background:#2b1f17ee;border:2px solid var(--amb);border-radius:16px;padding:10px;box-shadow:0 6px 0 #0006}
+#chat.game.open #chatBox{display:grid}
+#chat.game.open #chatLog{max-height:min(34vh,260px);overflow:auto}
+#chat.game.open .msg{background:#3a2c21;box-shadow:none}
+@keyframes chatIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@media(max-width:600px){#chat.game{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 140px)}#chat.game.open{left:8px;right:8px;width:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}}
