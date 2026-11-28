@@ -188,8 +188,21 @@ export function createRenderer(canvas) {
     box(van, .5, .34, .99, '#bcd9e6', -.92, .98, 0).material = mat('#9fc6d8', {roughness: .2});   // windscreen band
     box(van, 1.77, .14, 1.04, RED, .32, .62, 0);                     // red stripe
     box(van, 2.48, .16, 1.0, '#3a3a3a', -.05, .22, 0);               // bumper line
-    for (const z of [-.52, .52]) {                                   // red crosses on both sides
-      box(van, .34, .1, .02, RED, .45, .98, z); box(van, .1, .34, .02, RED, .45, .98, z);
+    // on both sides: ՇԲՕ, Շտապ օգնություն and AMBULANCE under it, and a red cross by the rear doors
+    const sideC = document.createElement('canvas'); sideC.width = 512; sideC.height = 256;
+    const sideT = new THREE.CanvasTexture(sideC); sideT.colorSpace = THREE.SRGBColorSpace;
+    const drawSide = () => {
+      const x = sideC.getContext('2d'); x.clearRect(0, 0, 512, 256); x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = RED; x.font = '800 112px "Noto Sans Armenian",sans-serif'; x.fillText('ՇԲՕ', 256, 70);
+      x.font = '700 54px "Noto Sans Armenian",sans-serif'; x.fillText('Շտապ օգնություն', 256, 160);
+      x.fillStyle = '#1f4fa8'; x.font = '800 44px "Noto Sans",Arial,sans-serif'; x.fillText('A M B U L A N C E', 256, 222);
+      sideT.needsUpdate = true;
+    };
+    drawSide(); if (document.fonts) document.fonts.ready.then(drawSide);
+    for (const z of [-.515, .515]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .55), new THREE.MeshBasicMaterial({map: sideT, transparent: true}));
+      m.position.set(.2, .97, z); if (z < 0) m.rotation.y = Math.PI; van.add(m);
+      box(van, .28, .09, .02, RED, .98, .98, z); box(van, .09, .28, .02, RED, .98, .98, z);
     }
     for (const [x, z] of [[-.75, -.47], [-.75, .47], [.75, -.47], [.75, .47]]) {
       const w = cyl(van, .2, .16, '#1e1e1e', x, .2, z, 14); w.rotation.x = Math.PI / 2;
@@ -417,7 +430,13 @@ export function createRenderer(canvas) {
   // ---------- NPC figures (simple chibi people) ----------
   const SKIN = '#f1c7a1';
   let medicTex_;
-  const medicTexGet = () => medicTex_ || (medicTex_ = textTex('ՇԲՕ', '#0000', '#ffffff', 64));
+  const medicTexGet = () => {
+    if (medicTex_) return medicTex_;
+    medicTex_ = textTex('ՇԲՕ', '#0000', '#ffffff', 64);
+    // redraw once the Armenian web font is in, so the letters never come out in a fallback font
+    if (document.fonts) document.fonts.ready.then(() => { const t = textTex('ՇԲՕ', '#0000', '#ffffff', 64); medicTex_.image = t.image; medicTex_.needsUpdate = true; });
+    return medicTex_;
+  };
   function makeNPC(look) {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     blob(root, .8);
@@ -445,9 +464,12 @@ export function createRenderer(canvas) {
     if (look.steth) { const t = new THREE.Mesh(new THREE.TorusGeometry(.13, .018, 6, 16, Math.PI), mat('#3a4448')); t.position.set(0, .78, .19); t.rotation.z = Math.PI; body.add(t); }
     if (look.hurt) { const t = new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 18), mat('#ffffff')); t.rotation.x = Math.PI / 2; t.position.y = .08; head.add(t); }
     if (look.medic) {                    // paramedic: a reflective band and ՇԲՕ across the back
-      cyl(body, .212, .045, '#e9f06b', 0, .5, 0, 18);
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34 / medicTexGet().userData.aspect), new THREE.MeshBasicMaterial({map: medicTexGet(), transparent: true}));
-      t.position.set(0, .7, -.212); t.rotation.y = Math.PI; body.add(t);
+      cyl(body, .212, .045, '#e9f06b', 0, .48, 0, 18);
+      const tex = medicTexGet();
+      for (const z of [-1, 1]) {           // big on the back, smaller on the chest
+        const w = z < 0 ? .4 : .26, t = new THREE.Mesh(new THREE.PlaneGeometry(w, w / tex.userData.aspect), new THREE.MeshBasicMaterial({map: tex, transparent: true}));
+        t.position.set(0, z < 0 ? .7 : .76, z * .215); if (z < 0) t.rotation.y = Math.PI; body.add(t);
+      }
     }
     if (look.cap === 'nurse') { box(head, .3, .12, .2, '#ffffff', 0, .27, .02); box(head, .04, .08, .01, '#d8322e', 0, .27, .125); box(head, .1, .03, .01, '#d8322e', 0, .27, .126); }
     if (look.cap === 'guard') { cyl(head, .27, .12, '#22304a', 0, .24, 0); box(head, .3, .03, .18, '#22304a', 0, .19, .2); box(head, .07, .06, .02, '#e8a93c', 0, .26, .27); }
