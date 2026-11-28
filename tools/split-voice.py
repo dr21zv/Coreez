@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 """Cut one long recording into numbered line files.
 
-Usage: python3 tools/split-voice.py recording.mp3 110 144
-Reads lines 110..144 in order; the recording must say them in that order with a pause between.
+Usage: python3 tools/split-voice.py recording.mp3 110 144   (a range)
+       python3 tools/split-voice.py recording.mp3 018,019,021   (a list)
+       python3 tools/split-voice.py anahit.mp3 anahit   (a file listed in voice/REST-FILES.json)
+Reads the lines in order; the recording must say them in that order with a pause between.
 Cuts go at pauses where each piece's length best fits its text length (longer pauses preferred).
 Writes voice/110.mp3 ... voice/144.mp3 and marks them in voice/lines.json.
 """
 import json, re, subprocess, sys, os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src, first, last = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ids = [f'{i:03d}' for i in range(first, last + 1)]
+src = sys.argv[1]
+if len(sys.argv) > 3:                                   # a range: 110 144
+    ids = [f'{i:03d}' for i in range(int(sys.argv[2]), int(sys.argv[3]) + 1)]
+elif ',' in sys.argv[2]:                                # a list: 018,019,021
+    ids = [f'{int(x):03d}' for x in sys.argv[2].split(',')]
+else:                                                   # a file name from voice/REST-FILES.json: anahit
+    ids = json.load(open(os.path.join(ROOT, 'voice', 'REST-FILES.json'), encoding='utf-8'))[sys.argv[2]]['ids']
 n = len(ids)
 
 dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]).decode())
