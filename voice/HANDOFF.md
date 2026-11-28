@@ -22,7 +22,10 @@
 4. Ստուգել. յուրաքանչյուր կտորը կրկին ուղարկել STT և համեմատել տեքստի հետ. տարբերությունները ցույց տալ օգտատիրոջը։
 5. `node tools/extract-lines.mjs` (թարմացնում է `voice/SCRIPT.md`-ի ✅-երը), commit, push։
 
-## Անելիք 2. մնացած 102 տողը (179–180-ը՝ բժշկի բանալու նոր տողերը, ավելացվել են extract-lines-ով, REST-FILES.json-ում դեռ չկան)
+## Անելիք 2 — կերպարների 79 տողը ✅ գեներացված (`tools/tts-voice.py`, eleven_v3, ձայները՝ սկրիպտում).
+Մնացել է պատմողը (narrator_levels + triage, 23 տող). ընտրված Gaby-ն library ձայն է, Free պլանով API-ով արգելված է (402)։
+
+### Նախնական պլանը. մնացած 102 տողը (179–180-ը՝ բժշկի բանալու նոր տողերը, ավելացվել են extract-lines-ով, REST-FILES.json-ում դեռ չկան)
 - Խմբերը և տողերի համարները՝ `voice/REST-FILES.json` (anahit, aram, hrachya, tigran, doctors, patients_women, patients_men,
   triage, lilit, visitors, staff, narrator_levels)։
 - `GET /v1/voices`՝ ցույց տալ օգտատիրոջ ձայները, հարցնել, թե որ կերպարին որ ձայնը (պատմողի, բժիշկների ձայները արդեն
