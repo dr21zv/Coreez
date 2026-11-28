@@ -433,11 +433,11 @@ function itemMenu(k){
 }
 function btn(par,t,pri,fn){const b=document.createElement('button');b.textContent=t;if(pri)b.className='pri';b.onclick=fn;par.appendChild(b)}
 setInterval(()=>{if(!inGame||mode==='client'||S.t==null||S.done||S.fail)return;S.t--;if(S.t<=0){S.t=0;S.fail=true}if(mode==='host')net.bcast({k:'state',S});afterState()},1000);
-function enterGame(){inGame=true;R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
+function enterGame(){inGame=true;menuBg(false);R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
 function goHome(){
   inGame=false;stopVoice();$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
   if(net){try{net.close()}catch(e){}net=null}mode='solo';myId='me';P={};started=false;
-  $('lobby').hidden=true;$('home').hidden=false;renderLvls();
+  $('lobby').hidden=true;$('home').hidden=false;menuBg(true);renderLvls();
 }
 $('hintB').onclick=()=>{if(S.done||S.fail)return;if(S.t!=null)ask('Հուշում','Հուշումը կխլի 20 վայրկյան։ Վերցնե՞լ։',['Այո, պետք է','Ոչ, ինքներս կգտնենք'],k=>{if(k===0){patch({dt:-20});say('Հուշում',objective())}});else say('Հուշում',objective())};
 $('menuB').onclick=()=>openD('Մենյու',mode==='solo'?'Խաղը դադարեցված չէ, ժամաչափը շարունակում է աշխատել։':'Սենյակի կոդը՝ '+room,[
@@ -536,4 +536,10 @@ $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
 window.K5={staff,ambu,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
-Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true});
+Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true;$('introGo').disabled=false});
+// intro page over the gameplay footage; the footage plays behind the menus and stops in the game
+const bgv=$('bgv');
+function menuBg(on){$('bg').hidden=!on;if(on){const p=bgv.play();p&&p.catch(()=>{})}else bgv.pause()}
+menuBg(true);
+$('introGo').onclick=()=>{$('intro').hidden=true;$('home').hidden=false};
+$('aboutB').onclick=()=>{$('home').hidden=true;$('intro').hidden=false};

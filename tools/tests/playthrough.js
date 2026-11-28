@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const b=await chromium.launch();const pg=await b.newPage({viewport:{width:1000,height:700}});
 const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
 await pg.goto('http://localhost:8765/index.html');
-await pg.evaluate(()=>localStorage.setItem('k5_unl','8'));await pg.reload();await pg.waitForTimeout(500);
+await pg.evaluate(()=>localStorage.setItem('k5_unl','8'));await pg.reload();await pg.click('#introGo');await pg.waitForTimeout(500);
 const I=(id)=>pg.evaluate(id=>{const K=window.K5;const e=K.ents().find(e=>e.id===id);if(!e)return 'NOENT '+id;K.me.x=e.x;K.me.y=e.y+.3;e.act();return 'ok'},id);
 const click=async t=>{const r=await pg.evaluate(t=>{const bs=[...document.querySelectorAll('#dlg button,#end button')].filter(b=>b.offsetParent);const b=bs.find(b=>b.textContent.includes(t));if(!b)return 'NOBTN '+t+' :: '+bs.map(b=>b.textContent).join('|')+' :: '+document.getElementById('dTxt').textContent.slice(0,80);b.click();return 'ok'},t);if(r!=='ok')console.log(r);await pg.waitForTimeout(40)};
 const typeCode=async c=>{await pg.fill('#dX input',c);await click('Բացել')};

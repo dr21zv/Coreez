@@ -84,7 +84,7 @@ button:disabled{opacity:.45;cursor:default}
 /* 3D view additions */
 #zoom{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:grid;gap:6px}
 #zoom button{width:44px;padding:0;font:800 22px system-ui;background:#f3e8d6f0}
-#loading{position:absolute;inset:0;display:grid;place-items:center;background:#2a2019;color:#f3e8d6;font:600 16px "Noto Sans Armenian",sans-serif;z-index:5}
+#loading{margin-top:10px;color:#cdb99c;font:600 14px "Noto Sans Armenian",sans-serif}
 #loading[hidden]{display:none}
 @media(min-width:620px){#dOpts{grid-template-columns:repeat(2,minmax(0,1fr))}#dOpts button:only-child{grid-column:1/-1}}
 /* dialogs: speaker badge, numbered choices, tap to continue */
@@ -158,3 +158,29 @@ button:disabled{opacity:.45;cursor:default}
 #cap.narr #cWho{color:var(--amb)}
 @media (prefers-reduced-motion:no-preference){#dlg:not([hidden]) .box{animation:dIn .18s ease-out}}
 @keyframes dIn{from{transform:translateY(12px);opacity:.4}to{transform:none;opacity:1}}
+
+/* ---- gameplay footage behind the menus ---- */
+#bg{position:absolute;inset:0;overflow:hidden;background:#2a2019 url(../assets/intro/gameplay.jpg) center/cover}
+#bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.04)}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1d150fea 0%,#1d150fc4 38%,#1d150f55 70%,#1d150f22 100%),linear-gradient(0deg,#1d150fcc,#1d150f00 40%)}
+#bg[hidden]{display:none}
+#intro,#home,#lobby{background:transparent}
+#home::before,#lobby::before{content:"";position:fixed;inset:0;background:#1d150fb0;z-index:-1}
+#home,#lobby{z-index:1}
+/* intro: what the game is, over the footage */
+#intro{display:flex;align-items:center}
+#intro .wrap{max-width:640px;margin:0;padding:clamp(8px,4vh,40px) clamp(0px,4vw,48px)}
+.eyebrow{margin:0;color:var(--amb);font:700 13px/1.3 "Noto Sans Armenian",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#intro h1{font-size:clamp(46px,10vw,88px);text-shadow:0 4px 24px #000a}
+#intro .sub{font-size:18px;color:#e6d3b3}
+.lede{font-size:17px;line-height:1.6;color:#f3e8d6;margin:0 0 20px;text-shadow:0 1px 8px #000c}
+.feats{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.feats li{background:#2b1f17cc;border:1px solid #e8a93c55;border-left:4px solid var(--amb);border-radius:10px;padding:10px 12px;display:grid;gap:2px;backdrop-filter:blur(3px)}
+.feats b{font:700 15px "Noto Serif Armenian",serif;color:#fff3e2}
+.feats span{font-size:13px;line-height:1.4;color:#d9c7a8}
+.how{font-size:14px;color:#cdb99c;margin:0 0 18px}
+button.big{min-height:56px;padding:0 34px;font-size:18px;border-radius:28px;background:var(--amb);color:var(--esp);border-color:var(--amb);box-shadow:0 4px 0 #0006}
+button.big:disabled{opacity:.6;cursor:progress}
+button.back{min-height:36px;padding:0 12px;font-size:13px;background:#2b1f17aa;color:#f3e8d6;border-color:#5a4535;margin-bottom:6px}
+@media(max-width:600px){.feats{grid-template-columns:1fr}.lede{font-size:16px}#intro{align-items:flex-end}#bg::after{background:linear-gradient(0deg,#1d150ff2 0%,#1d150fd0 55%,#1d150f66 100%)}}
+@media(prefers-reduced-motion:reduce){#bg video{display:none}}

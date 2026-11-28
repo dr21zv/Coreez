@@ -29,10 +29,32 @@
   <button id="actB" hidden></button>
   <div class="endc" id="end" hidden><div class="box"><h2 id="eT"></h2><p id="eP"></p><div class="row" id="eB"></div></div></div>
 
-  <div id="loading">Բեռնվում է…</div>
+  <!-- gameplay footage behind the intro, the character choice and the lobby -->
+  <div id="bg" aria-hidden="true"><video id="bgv" muted loop playsinline preload="auto" poster="assets/intro/gameplay.jpg"><source src="assets/intro/gameplay.mp4" type="video/mp4"></video></div>
 
-  <div class="screen" id="home">
+  <div class="screen" id="intro">
     <div class="wrap">
+      <p class="eyebrow">Համագործակցային բժշկական դետեկտիվ</p>
+      <h1>Մասնաշենք 5</h1>
+      <p class="sub">Անհետացած պրոֆեսորը · Գլուխ 1</p>
+      <p class="lede">Պրոֆեսոր Մելքոնյանը պետք է դիմավորեր ձեզ՝ նոր բժիշկներին, բայց չի եկել, և հեռախոսն էլ չի պատասխանում։
+        Իսկ հիվանդանոցի հիվանդները չեն լավանում։ Ընդունեք հիվանդներին, դրեք ախտորոշումներ, գտեք թաքցրած հետքերը
+        և պարզեք, թե ինչ է կատարվում Մասնաշենք 5-ում։</p>
+      <ul class="feats">
+        <li><b>8 մակարդակ</b><span>Արխիվի կոդից մինչև գիշերային ավտովթարի տուժածներ</span></li>
+        <li><b>Իսկական բժշկություն</b><span>Տեսակավորում, անալիզներ, ախտորոշում և բուժում</span></li>
+        <li><b>Միայնակ կամ ընկերներով</b><span>Ստեղծիր սենյակ և ուղարկիր կոդը ընկերներիդ</span></li>
+        <li><b>Հայերեն ձայներով</b><span>Պատմողը, բուժքույրերը, բժիշկներն ու հիվանդները խոսում են</span></li>
+      </ul>
+      <p class="how">Սեղմիր ցանկացած բանի վրա՝ մոտենալու և զննելու համար, կամ քայլիր սլաքներով / WASD-ով։</p>
+      <button class="pri big" id="introGo" disabled>Սկսել ▸</button>
+      <div id="loading" role="status">Բեռնվում է…</div>
+    </div>
+  </div>
+
+  <div class="screen" id="home" hidden>
+    <div class="wrap">
+      <button class="back" id="aboutB">‹ Խաղի մասին</button>
       <h1>Մասնաշենք 5</h1>
       <p class="sub">Անհետացած պրոֆեսորը · Գլուխ 1 · 8 մակարդակ</p>
       <h2>Ընտրիր քո կերպարը</h2>

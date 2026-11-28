@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const pg=await b.newPage({viewport:{width:1100,height:700}});
 pg.on('pageerror',e=>console.log('ERR',e.message));
-await pg.goto('http://localhost:8765/index.html');await pg.evaluate(()=>localStorage.setItem('k5_unl','8'));await pg.reload();await pg.waitForFunction(()=>document.getElementById('loading').hidden,null,{timeout:60000});
+await pg.goto('http://localhost:8765/index.html');await pg.evaluate(()=>localStorage.setItem('k5_unl','8'));await pg.reload();await pg.click('#introGo');await pg.waitForFunction(()=>document.getElementById('loading').hidden,null,{timeout:60000});
 for(const [lvl,ids] of [[1,['doc0','cpat0','chair0','doc1','doc2','doc3']],[2,['doc3','cpat3']],[3,['cpat2']],[5,['cpat1','wait1','rest1']]]){
  await pg.evaluate(l=>{document.querySelectorAll('#lvls button')[l-1].click()},lvl);await pg.click('#soloB');await pg.waitForTimeout(200);await pg.evaluate(()=>document.getElementById('dMore').click());
  for(const id of ids){
