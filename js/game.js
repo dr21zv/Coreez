@@ -25,12 +25,19 @@ const fresh=l=>({lvl:l,f:{},items:WORLD(l),t:LV[l].time||null,done:false,fail:fa
 let S=fresh(1),mode='solo',net=null,myId='me',inGame=false,lastRun=null,started=false;
 const me={c:0,x:13.5,y:9,dir:1,mv:false,an:0,n:''};
 let P={};
+// things anyone can pick up and put down; the first to go when the bag is full
+const JUNK=new Set(['Գիրք','Ջերմաչափ','Ձեռնոցներ','Բաժակ','Թղթապանակ «Հաշվետվություն»','Սուրճ']);
+// a free floor spot at or next to (x, y): items never land inside furniture
+function floorNear(x,y){const tx=Math.floor(x),ty=Math.floor(y);if(!solidAt(tx,ty))return [x,y];
+  for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])if(!solidAt(tx+dx,ty+dy))return [tx+dx+.5,ty+dy+.5];return [x,y]}
 function apply(p){
   if(p.reset){S=JSON.parse(JSON.stringify(p.reset));return}
   if(p.f)Object.assign(S.f,p.f);
-  const by=p.by,cnt=id=>S.items.filter(i=>i.h===id).length,at=p.at||[13,9];
+  const by=p.by,cnt=id=>S.items.filter(i=>i.h===id).length,at=floorNear(...(p.at||[13,9]));
   if(p.rem)p.rem.forEach(n=>{const i=S.items.findIndex(i=>i.n===n&&i.h===by);if(i>=0)S.items.splice(i,1)});
-  if(p.add)p.add.forEach(n=>{const full=cnt(by)>=CAP;S.items.push({k:'q'+Math.random().toString(36).slice(2,9),n,x:at[0],y:at[1]+.2,h:full?null:by});if(full&&by===myId)toast('Պայուսակը լիքն է, «'+n+'»-ը դրեցիր գետնին')});
+  // what the story hands you always goes into the bag; if it is full, the least useful thing you carry goes on the floor
+  if(p.add)p.add.forEach(n=>{if(cnt(by)>=CAP){const mineNow=S.items.filter(i=>i.h===by),out=mineNow.find(i=>JUNK.has(i.n))||mineNow[0];out.h=null;out.x=at[0];out.y=at[1]+.15;if(by===myId)toast('Պայուսակը լիքն էր. «'+out.n+'»-ը դրեցիր գետնին, որ «'+n+'»-ը տեղավորվի')}
+    S.items.push({k:'q'+Math.random().toString(36).slice(2,9),n,x:at[0],y:at[1]+.2,h:by})});
   if(p.take){const i=S.items.find(i=>i.k===p.take);if(i&&i.h==null&&cnt(by)<CAP)i.h=by}
   if(p.drop){const i=S.items.find(i=>i.k===p.drop);if(i&&i.h===by){i.h=null;i.x=at[0];i.y=at[1]+.15}}
   if(p.give){const i=S.items.find(i=>i.k===p.give.k);if(i&&i.h===by){if(cnt(p.give.to)<CAP)i.h=p.give.to;else{i.h=null;i.x=at[0];i.y=at[1]+.15}}}
@@ -275,7 +282,11 @@ function ents(){
   const cs=CASES[l];
   DOCS.forEach((d,di)=>{
     const duty=cs&&cs.doc===di&&!f.cons;
-    const go=()=>{if(!duty)return say(d.n+', '+d.role.toLowerCase(),cs&&cs.doc===di?'Շնորհակալ եմ օգնության համար, գործընկեր։':['Այսօր իմ հերթապահությունը չէ։','Ընդունելությունս ավարտվել է, իսկ հերթապահ կաբինետի վրա կանաչ լույս է վառվում։','Հերթապահ բժշկի դռան վերևում կանաչ լամպ կա։'][di%3]);
+    const go=()=>{
+      if(cs&&cs.doc===di&&f.cons&&GATE[l]&&!f.key&&!has('Բանալի')){       // the key went missing: give it again
+        const lying=S.items.find(i=>i.n==='Բանալի'&&i.h==null);
+        return say(d.n+', '+d.role.toLowerCase(),lying?'Բանալին ընկել էր գետնին։ Ահա, վերցրու։':'Բանալին կորցրի՞ր։ Ահա պահեստայինը։',()=>{if(lying)S.items.splice(S.items.indexOf(lying),1);patch({add:['Բանալի']});toast('Ստացար բանալին')})}
+      if(!duty)return say(d.n+', '+d.role.toLowerCase(),cs&&cs.doc===di?'Շնորհակալ եմ օգնության համար, գործընկեր։':['Այսօր իմ հերթապահությունը չէ։','Ընդունելությունս ավարտվել է, իսկ հերթապահ կաբինետի վրա կանաչ լույս է վառվում։','Հերթապահ բժշկի դռան վերևում կանաչ լամպ կա։'][di%3]);
       ask(d.n+', '+d.role.toLowerCase(),'Հիվանդը սպասում է, իսկ ես պետք է շտապ գնամ վիրահատարան։ Կնստե՞ս իմ տեղը և կընդունես նրան։ '+(GATE[l]?'Եթե ճիշտ ախտորոշես, քեզ մի բանալի կտամ։':'Եթե ճիշտ ախտորոշես, ժամանակ կշահես։'),['Նստել բժշկի տեղը','Ոչ հիմա'],k=>{if(k===0){sitDoc(di);consult(cs,()=>{if(GATE[l]){patch({f:{cons:1},add:['Բանալի']});toast('Ստացար բանալին')}else{patch({f:{cons:1},dt:30});toast('+30 վայրկյան')}})}})};
     const away=me.seat&&me.seat.di===di;   // the player took this doctor's chair
     const ch=seat(S,'doc'+di+'_chair'),pc=seat(S,'doc'+di+'_pchair'),dk=furnById(S,'doc'+di+'_desk');
