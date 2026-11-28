@@ -6,10 +6,12 @@ import {netBC,netPeer,ERR} from './net.js';
 import {createRenderer} from './render3d.js';
 import {loadModels,modelKeys,loadFurniture,ensureModel} from './models.js';
 import {createStaff} from './staff.js';
+import {createAmbulance} from './ambulance.js';
 import {loadVoice,speak,stop as stopVoice,isMuted,setMuted} from './voice.js';
 import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
 await loadLayout();   // the floor plan (layout/hospital.json if present) must be known before anything is built
 const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),()=>S,(x,y)=>solidAt(x,y));
+const ambu=createAmbulance((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),(x,y)=>solidAt(x,y),()=>S);
 
 const $=id=>document.getElementById(id);
 // ---------- map collision ----------
@@ -149,7 +151,7 @@ function ambInit(){
   AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:ent.x,y:ent.y,name:'Այցելու',lines:AMBL,
     look:vm.length?{model:vm[i%vm.length]}:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},
     path:null,wait:i*2.2+.5,line:AMBL[i]}));
-  staff.init();
+  staff.init();ambu.reset();
 }
 function ambStep(dt){AMB.forEach(a=>{
   if(a.wait>0){a.wait-=dt;return}
@@ -337,6 +339,7 @@ function ents(){
     if(l===8){const sm=mine().map(i=>i.n).filter(x=>x.startsWith('Նմուշ'));if(!sm.length)return toast('Նմուշ չկա');patch({rem:sm,add:sm.map(x=>x.replace('Նմուշ','Արդյունք'))});return toast('Արյան խումբը որոշված է։ Արդյունքը տար հիվանդին')}
     say('Անալիզատոր','Անալիզատորը պատրաստ է աշխատանքի։');
   },(l===3&&f.ex&&!f.lab)||(l===5&&f.g1&&!f.g2)||(l===6&&f.pill&&!f.res)||false);
+  ambu.ents().forEach(a=>E.push({id:a.id,x:a.x,y:a.y,ty:'npc',look:a.look,name:a.name,verb:'Խոսել',mark:false,bg:true,face:a.face,act:()=>note(a.name,'«'+a.line+'»')}));
   E.forEach(e=>{if(e.ty==='npc'&&e.name)PEOPLE.add(e.name)});
   return E;
 }
@@ -465,7 +468,7 @@ function loop(now){
       if(me.path&&Math.hypot(me.x-ox,me.y-oy)<sp*.2){me.stuck=(me.stuck||0)+dt;if(me.stuck>.6){me.path=null;me.stuck=0}}else me.stuck=0;
       if(Math.abs(vx)>.1)me.dir=vx>0?1:-1;me.an+=dt}
     Object.values(P).forEach(p=>{if(p!==me&&p.tx!=null){p.x+=(p.tx-p.x)*.3;p.y+=(p.ty-p.y)*.3;p.an=(p.an||0)+dt}});
-    if(!dlgOpen){ambStep(dt);staff.step(dt)}
+    if(!dlgOpen){ambStep(dt);staff.step(dt);ambu.step(dt)}
     const E=ents();nearE=null;let bd=1.3;
     E.forEach(e=>{const d=Math.hypot(e.x-me.x,(e.y-me.y)*1.2)+(e.bg?.5:0);if(d<bd){bd=d;nearE=e}});
     if(me.goal&&!dlgOpen){const g=E.find(e=>e.id===me.goal);if(!g){me.goal=null}else if(reach(g)){me.path=null;me.goal=null;if(!S.done&&!S.fail)g.act()}else if(!me.path){me.goal=null;toast('Այնտեղ չես կարող հասնել')}}
@@ -475,7 +478,7 @@ function loop(now){
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
       players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
       darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>roomAt(p.x,p.y)==='a'&&S.items.some(i=>i.h===id&&i.n==='Լապտեր'))?roomBox('a'):null,
-      dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null},dt);
+      dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null,amb:ambu.view()},dt);
     if(tapFx&&performance.now()-tapFx.t>450)tapFx=null;
   }
   requestAnimationFrame(loop);
@@ -531,6 +534,6 @@ function renderLvls(){const L=$('lvls');L.innerHTML='';for(let i=1;i<=8;i++){con
 soloL=unl;renderLvls();
 $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
-window.K5={staff,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
+window.K5={staff,ambu,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
 Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true});

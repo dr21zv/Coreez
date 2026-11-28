@@ -2,7 +2,7 @@
 // this file only turns the current game state into a picture and answers "what did I tap?".
 import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
-import {footprint} from './layout.js';
+import {footprint, ambulanceBay} from './layout.js';
 import {iconC} from './icons.js';
 import {makeModel, hasModel, makeFurnModel, ensureModel} from './models.js';
 
@@ -105,7 +105,8 @@ export function createRenderer(canvas) {
 
   // ---------- walls ----------
   const wallCells = [];
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === '#') wallCells.push([x, y]);
+  const BAY = ambulanceBay();          // the emergency door in the top wall (see the street section below)
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === '#' && !(BAY && x === BAY.x && y === BAY.y)) wallCells.push([x, y]);
   const wallBody = new THREE.InstancedMesh(boxG, mat('#d8c6a8'), wallCells.length);
   const wallCap = new THREE.InstancedMesh(boxG, mat('#7a5f4b'), wallCells.length);
   const wallBase = new THREE.InstancedMesh(boxG, mat('#6f9c92'), wallCells.length);
@@ -151,6 +152,83 @@ export function createRenderer(canvas) {
     scene.add(g);
     doors.push({ch, g, x, y});
   }
+
+  // ---------- outside: the street, the emergency door and the ambulance ----------
+  const street = BAY && (() => {
+    const out = new THREE.Group(); scene.add(out);
+    const plane = (w, d, c, x, z, y = -.01) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(c, {roughness: 1})); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; out.add(m); return m; };
+    plane(MW + 60, 30, '#4f6b4a', MW / 2, -15, -.03);                // grass beyond the street
+    plane(MW + 60, 3.2, '#b8b0a2', MW / 2, -1.6);                   // pavement along the wall
+    plane(MW + 60, 3.6, '#45484d', MW / 2, -5.0);                    // the street
+    for (let x = -28; x < MW + 30; x += 2) plane(1, .08, '#e9e4d6', x, -5.0, -.005);    // centre line
+    box(out, MW + 60, .1, .14, '#8f877a', MW / 2, .05, -3.2).castShadow = false;        // kerb
+    plane(1.1, 3.2, '#cfc8bb', BAY.x + .5, -1.6, -.006);              // path from the kerb to the door
+    // the bay: yellow box with the word painted on the road
+    const bx = BAY.x + .5;
+    plane(3.4, .08, '#f2c14e', bx, -3.4, -.004); plane(3.4, .08, '#f2c14e', bx, -4.6, -.004);
+    plane(.08, 1.2, '#f2c14e', bx - 1.7, -4.0, -.004); plane(.08, 1.2, '#f2c14e', bx + 1.7, -4.0, -.004);
+    const word = textTex('ՇՏԱՊՕԳՆՈՒԹՅՈՒՆ', '#0000', '#f2c14e', 44);
+    const wm = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 / word.userData.aspect), new THREE.MeshBasicMaterial({map: word, transparent: true, depthWrite: false}));
+    wm.rotation.x = -Math.PI / 2; wm.position.set(bx + 3.8, -.002, -4.0); out.add(wm);
+    // the emergency door: two glass leaves that slide apart, a red sign and a lamp
+    const door = new THREE.Group(); door.position.set(bx, 0, .5); scene.add(door);
+    box(door, .08, WH, .2, '#7a5f4b', -.5, WH / 2, 0); box(door, .08, WH, .2, '#7a5f4b', .5, WH / 2, 0);
+    box(door, 1.08, .1, .22, '#7a5f4b', 0, WH + .02, 0);
+    const glass = mat('#bfe0ea', {transparent: true, opacity: .5, roughness: .1});
+    const leaf = x => { const m = box(door, .46, WH * .92, .05, '#bfe0ea', x, WH * .46, 0); m.material = glass; m.castShadow = false; return m; };
+    const leaves = [leaf(-.23), leaf(.23)];
+    plane(1, 1, '#cfc8bb', bx, .5, .002);                              // floor in the doorway
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({map: textTex('+ Շտապօգնություն', '#c0262b', '#fff'), depthWrite: false}));
+    sign.scale.set(1.5, 1.5 / sign.material.map.userData.aspect, 1); sign.position.set(0, WH + .4, 0); door.add(sign);
+    // the ambulance, built facing -x (it drives west along the street)
+    const van = new THREE.Group(); van.visible = false; scene.add(van);
+    const W2 = '#f4f6f7', RED = '#d8322e';
+    box(van, 1.75, 1.05, 1.02, W2, .32, .72, 0);                     // box body
+    box(van, .7, .62, .98, W2, -.85, .52, 0);                        // cab
+    box(van, .5, .34, .99, '#bcd9e6', -.92, .98, 0).material = mat('#9fc6d8', {roughness: .2});   // windscreen band
+    box(van, 1.77, .14, 1.04, RED, .32, .62, 0);                     // red stripe
+    box(van, 2.48, .16, 1.0, '#3a3a3a', -.05, .22, 0);               // bumper line
+    for (const z of [-.52, .52]) {                                   // red crosses on both sides
+      box(van, .34, .1, .02, RED, .45, .98, z); box(van, .1, .34, .02, RED, .45, .98, z);
+    }
+    for (const [x, z] of [[-.75, -.47], [-.75, .47], [.75, -.47], [.75, .47]]) {
+      const w = cyl(van, .2, .16, '#1e1e1e', x, .2, z, 14); w.rotation.x = Math.PI / 2;
+    }
+    const lampR = box(van, .2, .1, .3, RED, -.45, 1.3, -.2), lampB = box(van, .2, .1, .3, '#2c6fd0', -.45, 1.3, .2);
+    lampR.material = new THREE.MeshStandardMaterial({color: RED, emissive: RED, emissiveIntensity: 0});
+    lampB.material = new THREE.MeshStandardMaterial({color: '#2c6fd0', emissive: '#2c6fd0', emissiveIntensity: 0});
+    const flash = new THREE.PointLight('#ff3b30', 0, 5); flash.position.set(-.45, 1.6, 0); van.add(flash);
+    const rear = z => { const h = new THREE.Group(); h.position.set(1.2, 0, z); van.add(h); box(h, .04, .9, .49, W2, 0, .7, -Math.sign(z) * .245); return h; };
+    const doorsR = [rear(.5), rear(-.5)];
+    // the stretcher
+    const gur = new THREE.Group(); gur.visible = false; scene.add(gur);
+    box(gur, .56, .07, 1.5, '#9aa3a8', 0, .5, 0); box(gur, .52, .09, 1.44, '#ffffff', 0, .58, 0);
+    box(gur, .4, .08, .25, '#dfe9ee', 0, .66, -.55);                  // pillow
+    for (const [x, z] of [[-.22, -.62], [.22, -.62], [-.22, .62], [.22, .62]]) { cyl(gur, .02, .45, '#6f777b', x, .25, z, 6); cyl(gur, .06, .05, '#222', x, .05, z, 10).rotation.z = Math.PI / 2; }
+    let gurPat = null, gurKey = '';
+    return {update(a, now, dt) {
+      van.visible = !!a.van;
+      if (a.van) {
+        van.position.set(a.van.x, 0, a.van.y);
+        const on = a.van.lights, ph = Math.floor(now * 4) % 2;
+        lampR.material.emissiveIntensity = on && ph ? 2.2 : 0; lampB.material.emissiveIntensity = on && !ph ? 2.2 : 0;
+        flash.intensity = on ? 2.5 : 0; flash.color.set(ph ? '#ff3b30' : '#2f7bff');
+        doorsR[0].rotation.y = a.van.doors * 1.9; doorsR[1].rotation.y = -a.van.doors * 1.9;
+      } else flash.intensity = 0;
+      const want = a.open ? .44 : 0;
+      leaves.forEach((l, i) => { const x = (i ? .23 : -.23) + (i ? want : -want); l.position.x += (x - l.position.x) * Math.min(1, dt * 6); });
+      gur.visible = !!a.gur;
+      if (a.gur) {
+        gur.position.set(a.gur.x, 0, a.gur.y); gur.rotation.y = a.gur.rot + Math.PI;
+        const k = a.gur.pat ? JSON.stringify(a.gur.pat) : '';
+        if (k !== gurKey) {
+          if (gurPat) gur.remove(gurPat.obj);
+          gurPat = null; gurKey = k;
+          if (a.gur.pat) { gurPat = makeNPC({...a.gur.pat, lie: 1}); gurPat.obj.children.filter(c => c.material === blobMat).forEach(c => gurPat.obj.remove(c)); gurPat.obj.position.set(0, .2, .85); gur.add(gurPat.obj); }
+        }
+      }
+    }};
+  })();
 
   // ---------- furniture ----------
   const furnG = new THREE.Group(); scene.add(furnG);
@@ -364,6 +442,7 @@ export function createRenderer(canvas) {
     sph(head, .04, '#2b1f17', -.09, .05, .22); sph(head, .04, '#2b1f17', .09, .05, .22);
     if (look.steth) { const t = new THREE.Mesh(new THREE.TorusGeometry(.13, .018, 6, 16, Math.PI), mat('#3a4448')); t.position.set(0, .78, .19); t.rotation.z = Math.PI; body.add(t); }
     if (look.hurt) { const t = new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 18), mat('#ffffff')); t.rotation.x = Math.PI / 2; t.position.y = .08; head.add(t); }
+    if (look.medic) for (const y of [.58, .76]) cyl(body, .212, .05, '#e9f06b', 0, y, 0, 18);   // reflective bands
     if (look.cap === 'nurse') { box(head, .3, .12, .2, '#ffffff', 0, .27, .02); box(head, .04, .08, .01, '#d8322e', 0, .27, .125); box(head, .1, .03, .01, '#d8322e', 0, .27, .126); }
     if (look.cap === 'guard') { cyl(head, .27, .12, '#22304a', 0, .24, 0); box(head, .3, .03, .18, '#22304a', 0, .19, .2); box(head, .07, .06, .02, '#e8a93c', 0, .26, .27); }
     if (look.lie) { body.rotation.x = -Math.PI / 2; body.position.set(0, .58, -.5); }
@@ -537,6 +616,7 @@ export function createRenderer(canvas) {
     }
     live.forEach(r => { if (!r.seen) drop(r); });
 
+    if (street && v.amb) street.update(v.amb, now, dt);
     // effects
     ring.visible = !!v.near;
     if (v.near) { const s = 1 + Math.sin(now * 5) * .06; ring.position.x = v.near.hx ?? v.near.x; ring.position.z = v.near.hy ?? (v.near.ty === 'st' ? v.near.y - .3 : v.near.y); ring.scale.set(s, 1, s); }

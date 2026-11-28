@@ -228,3 +228,16 @@ export function floorSpots(types) {
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (types.includes(MAP[y][x])) out.push([x + .5, y + .7]);
   return out;
 }
+
+// The ambulance bay: an opening in the top outer wall, above the open floor nearest the reception,
+// with the street outside. Purely a scene piece; the tile stays a wall for walking.
+export function ambulanceBay() {
+  const b = roomBox('r');
+  if (!b) return null;
+  const cx = (b.x0 + b.x1) / 2, open = (x, y) => y >= 0 && y < MH && x >= 0 && x < MW && OPEN_ROOMS.includes(MAP[y][x]);
+  let best = null;
+  for (let x = 2; x < MW - 2; x++)
+    if (MAP[0][x] === '#' && MAP[0][x - 1] === '#' && MAP[0][x + 1] === '#' && open(x, 1) && open(x - 1, 1) && open(x + 1, 1))
+      if (!best || Math.abs(x + .5 - cx) < Math.abs(best + .5 - cx)) best = x;
+  return best == null ? null : {x: best, y: 0};
+}
