@@ -208,3 +208,26 @@ button.back{min-height:36px;padding:0 12px;font-size:13px;background:#2b1f17aa;c
 .note .to{display:inline-block;margin-bottom:6px;padding:3px 10px;border-radius:999px;background:var(--amb);color:var(--esp);font:800 12px/1.4 "Noto Sans Armenian",sans-serif;letter-spacing:.06em;text-transform:uppercase}
 .note .motto{font:italic 600 16.5px/1.5 "Noto Serif Armenian",serif;color:#fff3e2}
 @media(min-width:601px) and (max-height:860px){.how{display:none}}
+
+/* ---- intro, final polish ---- */
+.feats li{grid-template-columns:auto 1fr;column-gap:10px;align-items:start}
+.feats li svg{grid-row:span 2;width:26px;height:26px;margin-top:2px;fill:none;stroke:var(--amb);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.feats li{transition:transform .2s,border-color .2s}
+.feats li:hover{transform:translateY(-2px);border-color:#e8a93caa}
+.rule{width:72px;height:3px;margin:12px 0 16px;border:0;border-radius:2px;background:linear-gradient(90deg,var(--amb),#e8a93c00)}
+#intro .sub{margin-bottom:0;letter-spacing:.02em}
+.note{padding:14px 18px 14px 50px;background:linear-gradient(135deg,#e8a93c2e,#2b1f17b0 70%);backdrop-filter:blur(3px)}
+.note::before{content:"“";font:900 54px/1 Georgia,serif;left:14px;top:6px;opacity:.9}
+.note .motto{font:italic 600 17px/1.55 "Noto Serif Armenian",serif;color:#fff3e2;text-shadow:0 1px 6px #0008}
+button.big{transition:transform .15s,box-shadow .15s,background .2s}
+button.big:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 6px 0 #0006,0 0 0 4px #e8a93c33;background:#f2b84f}
+button.big:not(:disabled):active{transform:translateY(2px);box-shadow:0 2px 0 #0006}
+.brand{padding-top:4px}
+@media(prefers-reduced-motion:no-preference){
+  #intro .brand,#intro .wrap>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+  #intro .wrap>:nth-child(2){animation-delay:.08s}#intro .wrap>:nth-child(3){animation-delay:.14s}#intro .wrap>:nth-child(4){animation-delay:.2s}
+  #intro .wrap>:nth-child(5){animation-delay:.28s}#intro .wrap>:nth-child(6){animation-delay:.36s}#intro .wrap>:nth-child(n+7){animation-delay:.44s}
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(max-width:600px){.note{padding:12px 14px 12px 42px}.note::before{font-size:44px;left:10px}.note .motto{font-size:15.5px}.feats li svg{width:22px;height:22px}}
+@media(max-width:600px){.brand{flex-wrap:nowrap;gap:8px}.logo{font-size:12px;letter-spacing:.16em;gap:7px}.logo i{width:22px;height:22px;border-radius:6px}.logo i::before{left:9px;top:5px;width:4px;height:12px}.logo i::after{left:5px;top:9px;width:12px;height:4px}.by{font-size:11px;padding:4px 9px;white-space:nowrap}}
