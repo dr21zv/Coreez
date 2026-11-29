@@ -2,11 +2,11 @@
 // this file only turns the current game state into a picture and answers "what did I tap?".
 import * as THREE from 'three';
 import {MAP, MW, MH, FLOOR, LABELS, FH, FC, CH} from './data.js';
-import {footprint, ambulanceBay, furn as furnFor, FLOOR_NO} from './layout.js';
+import {footprint, ambulanceBay, furn as furnFor} from './layout.js';
 import {iconC} from './icons.js';
 import {makeModel, hasModel, makeFurnModel, ensureModel} from './models.js';
 
-let WH = 1.0;              // wall height (low "cut-away" walls so rooms stay visible); 2.6 in the third-person view
+const WH = 1.0;            // wall height (low "cut-away" walls so rooms stay visible)
 const PITCH = 30 * Math.PI / 180;   // camera tilt: low, close to the characters' eye level
 
 const shade = (c, k) => {
@@ -16,10 +16,6 @@ const shade = (c, k) => {
 };
 
 export function createRenderer(canvas) {
-  // Trial: on the second floor the camera stands behind the player's back, walls are full height
-  // and there is a ceiling, so only the room you are in can be seen (like a third-person game).
-  const THIRD = FLOOR_NO === 2;
-  WH = THIRD ? 2.6 : 1.0;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
   // phones and tablets draw at most 1.5x: sharp enough, and much lighter for the GPU
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
@@ -171,10 +167,6 @@ export function createRenderer(canvas) {
     doors.forEach(d => { d.g.scale.y = isCut(d.x, d.y, px, py) ? CUT_H / WH : 1; });
   }
 
-  if (THIRD) {             // a ceiling: it takes no part in shadows, so the sun still lights the rooms
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(MW, MH), new THREE.MeshStandardMaterial({color: '#efe9df', roughness: 1, side: THREE.DoubleSide}));
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(MW / 2, WH, MH / 2); scene.add(ceil);
-  }
   // ---------- doors ----------
   const doors = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -187,10 +179,8 @@ export function createRenderer(canvas) {
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({map: textTex('Մուտք', '#2f8a6e', '#fff'), depthWrite: false}));
       sign.scale.set(.9, .3, 1); sign.position.set(0, WH + .35, 0); g.add(sign);
     } else {
-      const DH = Math.min(WH, 2.1);
-      box(g, .9, DH * .96, .12, '#8a5a36', 0, DH * .48, 0);
-      box(g, .07, .07, .16, '#e8a93c', .28, Math.min(DH * .5, 1), 0);
-      if (WH > DH) box(scene, 1, WH - DH, 1, '#d8c6a8', x + .5, DH + (WH - DH) / 2, y + .5);   // wall above the door
+      box(g, .9, WH * .96, .12, '#8a5a36', 0, WH * .48, 0);
+      box(g, .07, .07, .16, '#e8a93c', .28, WH * .5, 0);
     }
     scene.add(g);
     doors.push({ch, g, x, y});
@@ -672,7 +662,6 @@ export function createRenderer(canvas) {
       if (!hasModel(CH[p.c].id)) ensureModel(CH[p.c].id);
       const r = record('p:' + pl.id + ':' + p.c + ':' + hasModel(CH[p.c].id), () => makePlayer(p.c));
       r.obj.position.set(p.x, 0, p.y);
-      r.obj.visible = !(THIRD && selfHidden && p === v.me);
       r.hit.scale.set(0, 0, 0);
       const anim = p.mv ? 'walk' : pl.sit ? 'sit' : pl.talk ? 'talk' : 'idle';
       if (r.model) {
@@ -733,42 +722,12 @@ export function createRenderer(canvas) {
     if (distUser == null) dist = want; else dist = distUser;
     tgt.set(v.me.x, 0, v.me.y - .2);
     if (v.dlgOpen) tgt.z += 1.9;   // keep the speaker above the dialog sheet
-    if (THIRD) { thirdCam(v, dt); renderer.render(scene, camera); return; }
     cutWalls(v.me.x, v.me.y);
     const k = firstFrame ? 1 : Math.min(1, dt * 6);
     camT.lerp(tgt, k); firstFrame = false;
     camera.position.set(camT.x, camT.y + Math.sin(PITCH) * dist, camT.z + Math.cos(PITCH) * dist);
     camera.lookAt(camT.x, camT.y + .85, camT.z);
     renderer.render(scene, camera);
-  }
-
-  // ---------- third-person camera (second floor trial) ----------
-  let yaw = 0, dist3 = 2.4, lastMe = null, yawSet = false, selfHidden = false;
-  if (THIRD) { camera.fov = 66; camera.updateProjectionMatrix(); }
-  const freeRun = (x, z, a) => { let d = 0; while (d < 12 && !solidCam(x + Math.sin(a) * d, z - Math.cos(a) * d)) d += .25; return d; };
-  const camPos = new THREE.Vector3();
-  const solidCam = (x, z) => { for (const [ox, oz] of [[.2, .2], [-.2, .2], [.2, -.2], [-.2, -.2]]) { const r = MAP[Math.floor(z + oz)]; const c = r && r[Math.floor(x + ox)]; if (!c || c === '#') return true; } return false; };
-  function thirdCam(v, dt) {
-    const me = v.me;
-    // at the start, look down the longest open way (a corridor rather than a wall)
-    if (!yawSet || firstFrame) { let best = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = freeRun(me.x, me.y, a); if (r > best) { best = r; yaw = a; } } yawSet = true; }
-    // walking to a tapped spot: the view turns to face the way the player goes
-    if (v.autoYaw && lastMe) {
-      const dx = me.x - lastMe[0], dz = me.y - lastMe[1];
-      if (Math.hypot(dx, dz) > .003) { const want = Math.atan2(dx, -dz), d = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += d * Math.min(1, dt * 3.5); }
-    }
-    lastMe = [me.x, me.y];
-    const fx = Math.sin(yaw), fz = -Math.cos(yaw);
-    // pull the camera in front of any wall behind the player, so the next room never shows
-    let d = .3;
-    while (d < dist3 && !solidCam(me.x - fx * d, me.y - fz * d)) d += .05;
-    d = Math.max(.35, d - .2);
-    const want = new THREE.Vector3(me.x - fx * d, WH - .25, me.y - fz * d);      // up under the ceiling, looking down past the player
-    if (firstFrame) camPos.copy(want); else camPos.lerp(want, Math.min(1, dt * 10));
-    firstFrame = false;
-    camera.position.copy(camPos);
-    camera.lookAt(me.x + fx * 2.2, .55, me.y + fz * 2.2);
-    selfHidden = Math.hypot(camPos.x - me.x, camPos.z - me.y) < .9;               // too close in a tight spot: see past yourself
   }
 
   // ---------- picking ----------
@@ -786,8 +745,7 @@ export function createRenderer(canvas) {
 
   return {
     frame, pick, resize,
-    zoom(f) { if (THIRD) { dist3 = Math.max(1.2, Math.min(5, dist3 * f)); return; } distUser = Math.max(3.5, Math.min(16, (distUser ?? dist ?? baseDist()) * f)); },
-    third: THIRD, get yaw() { return yaw; }, turn(a) { yaw += a; },
+    zoom(f) { distUser = Math.max(3.5, Math.min(16, (distUser ?? dist ?? baseDist()) * f)); },
     snap() { firstFrame = true; },
   };
 }
