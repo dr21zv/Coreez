@@ -470,6 +470,8 @@ function loop(now){
       if(keys.has('a')||keys.has('arrowleft'))vx--;if(keys.has('d')||keys.has('arrowright'))vx++;
       if(keys.has('w')||keys.has('arrowup'))vy--;if(keys.has('s')||keys.has('arrowdown'))vy++;
       if(joy){vx=joy.dx;vy=joy.dy}
+      // third-person view (second floor trial): A/D or the stick's sides turn, W/S or up/down go forward/back
+      if(R.third&&(vx||vy)){R.turn(vx*dt*2.4);const fw=-vy;vx=Math.sin(R.yaw)*fw;vy=-Math.cos(R.yaw)*fw}
       if(vx||vy){me.path=null;me.goal=null}
       else if(me.path&&me.path.length){const [px,py]=me.path[0],dx=px-me.x,dy=py-me.y,d=Math.hypot(dx,dy);
         if(d<.12){me.path.shift();if(!me.path.length)me.path=null}else{vx=dx/d;vy=dy/d}}
@@ -493,7 +495,7 @@ function loop(now){
     R.frame({E,near:nearE&&!dlgOpen?nearE:null,me,S,dlgOpen,tapFx,doorOpen,furn:furn(S),
       players:Object.entries(P).map(([id,p])=>({id,p,name:many?CH[p.c].n:'',say:many?sayOf(id):'',talk:id===myId&&dlgOpen,sit:id===myId?!!me.seat:!!p.sit,sitF:id===myId&&me.seat?me.seat.f:0})),
       darkArchive:S.lvl===4&&!Object.entries(P).some(([id,p])=>roomAt(p.x,p.y)==='a'&&S.items.some(i=>i.h===id&&i.n==='Լապտեր'))?roomBox('a'):null,
-      dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null,amb:ambu.view()},dt);
+      dutyLamp:cs&&!S.f.cons?lampFor(cs.doc):null,amb:ambu.view(),autoYaw:!!(me.path&&me.path.length)},dt);
     if(tapFx&&performance.now()-tapFx.t>450)tapFx=null;
   }
   requestAnimationFrame(loop);
