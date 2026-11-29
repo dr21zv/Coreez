@@ -24,6 +24,11 @@ header .sp{flex:1}
 aside{background:var(--panel);border-right:2px solid var(--line);overflow:auto;padding:10px;display:grid;gap:12px;align-content:start}
 aside h2{font:700 14px "Noto Serif Armenian",serif;margin:0 0 6px;color:#f7e9cf}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg{display:flex;gap:4px}.seg button{flex:1;min-height:32px;font-size:12px}
+.opt .row,.area .row{display:flex;gap:6px;flex-wrap:wrap}
+.keys{font-size:11px;line-height:1.5;color:#b9a27f}
+.area{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:6px}
+#planS{min-height:32px;font-weight:700;background:var(--amb);border-color:#fff3e2}
 .tools button{display:grid;justify-items:center;gap:0;padding:4px 2px;font-size:12px;min-height:48px}
 .tools button b{font-size:18px;line-height:1.1}
 .opt{display:grid;gap:6px}
@@ -64,6 +69,7 @@ main{position:relative;overflow:hidden;touch-action:none}
 <div id="app">
   <header>
     <h1>Հիվանդանոցի խմբագիր</h1>
+    <select id="planS" aria-label="Հատակագիծ"><option value="part1">Գլուխ 1 · խաղի հիվանդանոցը</option><option value="part2">Մաս 2 · նոր հատակագիծ</option></select>
     <button id="undoB" title="Ctrl+Z">↶ Հետ</button><button id="redoB" title="Ctrl+Y">↷ Առաջ</button>
     <span class="sp"></span>
     <button id="playB" class="pri">▶ Փորձել խաղում</button>
@@ -76,16 +82,25 @@ main{position:relative;overflow:hidden;touch-action:none}
     <section>
       <h2>Գործիք</h2>
       <div class="tools" id="tools">
-        <button data-t="select" aria-pressed="true"><b>✋</b>Ընտրել</button>
-        <button data-t="wall"><b>▦</b>Պատ</button>
-        <button data-t="floor"><b>▢</b>Հատակ</button>
-        <button data-t="door"><b>🚪</b>Դուռ</button>
-        <button data-t="furn"><b>🪑</b>Կահույք</button>
-        <button data-t="label"><b>Ա</b>Անուն</button>
+        <button data-t="select" aria-pressed="true" title="V"><b>⬚</b>Ընտրել</button>
+        <button data-t="room" title="B"><b>⧉</b>Սենյակ</button>
+        <button data-t="floor" title="F"><b>▢</b>Հատակ</button>
+        <button data-t="wall" title="W"><b>▦</b>Պատ</button>
+        <button data-t="door" title="D"><b>🚪</b>Դուռ</button>
+        <button data-t="furn" title="M"><b>🪑</b>Կահույք</button>
+        <button data-t="label" title="N"><b>Ա</b>Անուն</button>
+        <button data-t="erase" title="X"><b>⌫</b>Ռետին</button>
+        <button data-t="pan" title="H"><b>🖐</b>Շարժել</button>
       </div>
     </section>
-    <section class="opt" id="optFloor" hidden><h2>Սենյակի տեսակը</h2><select id="roomS"></select><p class="note">Քաշիր մկնիկը կամ մատը քարտեզի վրա՝ ներկելու համար։</p></section>
-    <section class="opt" id="optWall" hidden><p class="note">Քաշիր՝ պատ նկարելու համար։ Պատը ջնջելու համար ընտրիր «Հատակ» և ներկիր վրայից։</p></section>
+    <section class="opt" id="optSelect"><p class="note">Սեղմիր առարկայի վրա՝ ընտրելու, <b>Shift</b>+սեղմում՝ ավելացնելու։ Դատարկ տեղից քաշիր՝ ուղղանկյունով ընտրելու (ընտրվում է նաև տարածքը՝ ներկելու, պատ դարձնելու կամ պատճենելու համար)։ Ընտրվածները քաշիր միասին կամ շարժիր սլաքներով։</p>
+      <div class="row"><button id="selAllB">Ընտրել բոլորը</button><button id="selNoneB">Ապաընտրել</button><button id="pasteB">Տեղադրել</button></div>
+      <p class="note keys">Ctrl+A՝ բոլորը · Ctrl+C / Ctrl+V՝ պատճենել / տեղադրել · Ctrl+D՝ կրկնօրինակել · Del՝ ջնջել · R՝ պտտել · Esc՝ ապաընտրել · Space+քաշել կամ աջ կոճակ՝ շարժել քարտեզը</p></section>
+    <section class="opt" id="optRoom" hidden><h2>Սենյակի տեսակը</h2><select id="roomS2"></select><p class="note">Քաշիր ուղղանկյուն՝ ստացվում է սենյակ՝ պատերով շուրջը և ընտրված հատակով ներսում։ Հետո «Դուռ» գործիքով բաց դռներ։</p></section>
+    <section class="opt" id="optFloor" hidden><h2>Սենյակի տեսակը</h2><select id="roomS"></select><div class="shape seg"><button data-s="free" aria-pressed="true">✎ Ազատ</button><button data-s="rect" aria-pressed="false">▭ Ուղղանկյուն</button></div><p class="note">Քաշիր՝ ներկելու համար (Shift՝ ուղղանկյուն)։</p></section>
+    <section class="opt" id="optWall" hidden><div class="shape seg"><button data-s="free" aria-pressed="true">✎ Ազատ</button><button data-s="rect" aria-pressed="false">▭ Ուղղանկյուն</button></div><p class="note">Քաշիր՝ պատ նկարելու համար (Shift՝ ուղղանկյուն)։ Պատը ջնջելու համար ներկիր վրայից «Հատակ»-ով։</p></section>
+    <section class="opt" id="optErase" hidden><p class="note">Սեղմիր կամ քաշիր կահույքի և անունների վրայով՝ ջնջելու համար։ Պատերն ու հատակը չի ջնջում։</p></section>
+    <section class="opt" id="optPan" hidden><p class="note">Քաշիր՝ քարտեզը շարժելու համար (հեռախոսում հարմար է)։ Երկու մատով՝ մոտեցնել։</p></section>
     <section class="opt" id="optDoor" hidden><h2>Դռան տեսակը</h2><select id="doorS"></select><p class="note">Սեղմիր պատի վանդակի վրա։ Պատմության դռները (կողպվող) պետք է լինեն մեկական։</p></section>
     <section class="opt" id="optFurn" hidden><h2>Կահույք</h2><div class="cat" id="cat"></div><p class="note">Ընտրիր, ապա սեղմիր հատակի վրա։ R՝ պտտել։</p></section>
     <section class="opt" id="optLabel" hidden><p class="note">Սեղմիր քարտեզի վրա՝ նոր անուն ավելացնելու համար, կամ ընտրիր եղածը «Ընտրել» գործիքով։</p></section>
@@ -94,9 +109,9 @@ main{position:relative;overflow:hidden;touch-action:none}
     <section><h2>Քարտեզի չափը</h2>
       <div class="row" style="display:flex;gap:8px;align-items:center"><label>Լայն. <input type="number" id="wI" min="8" max="80"></label><label>Երկ. <input type="number" id="hI" min="8" max="80"></label><button id="sizeB">Կիրառել</button></div>
     </section>
-    <p class="note">Դեղին եզրով կահույքն ու շրջանակները պատմության մաս են. կարող ես տեղափոխել, բայց չջնջել։ «Փորձել խաղում»-ը բացում է խաղը քո հատակագծով։ «Պահպանել ֆայլը»-ով ստացված <b>hospital.json</b>-ը ուղարկիր ծրագրավորողին կամ դիր ռեպոզիտորիայի <b>layout/</b> թղթապանակում։</p>
+    <p class="note">Դեղին եզրով կահույքն ու շրջանակները պատմության մաս են. կարող ես տեղափոխել, բայց չջնջել։ «Փորձել խաղում»-ը բացում է խաղը քո հատակագծով։ «Պահպանել ֆայլը»-ով ստացված <b>hospital.json</b>-ը (կամ մաս 2-ի <b>part2.json</b>-ը) ուղարկիր ծրագրավորողին կամ դիր ռեպոզիտորիայի <b>layout/</b> թղթապանակում։ Մաս 2-ը առաջին մասին չի դիպչում և ունի իր առանձին սևագիրը։</p>
   </aside>
-  <main><canvas id="cv"></canvas><div id="hover"></div><div id="zoom"><button id="zInB" aria-label="Մոտեցնել">+</button><button id="zOutB" aria-label="Հեռացնել">−</button></div><div id="toast"></div></main>
+  <main><canvas id="cv"></canvas><div id="hover"></div><div id="zoom"><button id="zInB" aria-label="Մոտեցնել">+</button><button id="zOutB" aria-label="Հեռացնել">−</button><button id="fitB" aria-label="Ամբողջը տեսնել" title="Ամբողջը">⤢</button></div><div id="toast"></div></main>
 </div>
 <script type="module" src="js/editor.js"></script>
 </body>
