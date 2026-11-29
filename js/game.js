@@ -8,7 +8,7 @@ import {loadModels,modelKeys,loadFurniture,ensureModel} from './models.js';
 import {createStaff} from './staff.js';
 import {createAmbulance} from './ambulance.js';
 import {loadVoice,speak,stop as stopVoice,isMuted,setMuted} from './voice.js';
-import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots} from './layout.js';
+import {loadLayout,front,seat,pin,furnById,footprint,doorTiles,doorOutside,roomBox,roomAt,floorSpots,FLOOR_NO,KINDS} from './layout.js';
 await loadLayout();   // the floor plan (layout/hospital.json if present) must be known before anything is built
 const staff=createStaff((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),()=>S,(x,y)=>solidAt(x,y));
 const ambu=createAmbulance((fx,fy,tx,ty)=>findPathFrom(fx,fy,tx,ty),(x,y)=>solidAt(x,y),()=>S);
@@ -22,7 +22,7 @@ function blocked(x,y){const r=.26;for(const [px,py] of [[x-r,y-.28],[x+r,y-.28],
 
 // ---------- state ----------
 let ik=0;
-const WORLD=l=>{const w=[['Գիրք',...pin('it_book')],['Ջերմաչափ',...pin('it_thermo')],['Ձեռնոցներ',...pin('it_gloves')],['Բաժակ',...pin('it_cup')],['Թղթապանակ «Հաշվետվություն»',...pin('it_folder')]];if(l===4)w.push(['Լապտեր',...pin('it_torch')]);if(l===8)w.push(['Վիրակապ',...pin('it_bandage')]);return w.map(([n,x,y])=>({k:'w'+(ik++)+Math.random().toString(36).slice(2,6),n,x,y,h:null}))};
+const WORLD=l=>{if(FLOOR_NO===2)return [];const w=[['Գիրք',...pin('it_book')],['Ջերմաչափ',...pin('it_thermo')],['Ձեռնոցներ',...pin('it_gloves')],['Բաժակ',...pin('it_cup')],['Թղթապանակ «Հաշվետվություն»',...pin('it_folder')]];if(l===4)w.push(['Լապտեր',...pin('it_torch')]);if(l===8)w.push(['Վիրակապ',...pin('it_bandage')]);return w.map(([n,x,y])=>({k:'w'+(ik++)+Math.random().toString(36).slice(2,6),n,x,y,h:null}))};
 const fresh=l=>({lvl:l,f:{},items:WORLD(l),t:LV[l].time||null,done:false,fail:false,run:Math.random()});
 let S=fresh(1),mode='solo',net=null,myId='me',inGame=false,lastRun=null,started=false;
 const me={c:0,x:13.5,y:9,dir:1,mv:false,an:0,n:''};
@@ -147,7 +147,7 @@ let AMB=[],AMBSP=[];
 // background visitors (simple figures, or 3D models with "role":"visitor"); staff live in staff.js
 function ambInit(){
   const vm=modelKeys('visitor');
-  const ent=doorOutside('e','r');AMBSP=floorSpots('crhk');
+  const ent=FLOOR_NO===2?(([x,y])=>({x,y}))(pin('spawn')):doorOutside('e','r');AMBSP=floorSpots(FLOOR_NO===2?'cs':'crhk');
   AMB=[0,1,2,3,4].map(i=>({id:'amb'+i,x:ent.x,y:ent.y,name:'Այցելու',lines:AMBL,
     look:vm.length?{model:vm[i%vm.length]}:{c:['#9cc3df','#e8c39e','#c9b6de','#a9d1c2','#f2b5a6'][i],h:['#2a1b12','#5b3a22','#1c1512','#8a8a8a','#3a2416'][i],long:i%2},
     path:null,wait:i*2.2+.5,line:AMBL[i]}));
@@ -168,7 +168,7 @@ function goal(){
   case 5:return 'Բուժիր պահակ Հրաչյային';
   case 6:return 'Պարզիր, թե ինչու հաբերը չեն օգնում';
   case 7:return 'Պարզիր, թե ով է ստորագրել կեղծ դեղերը';
-  case 8:{const h=INJ.filter((_,i)=>f['h'+i]).length;return `Օգնիր տուժածներին՝ ${h}/6`}
+  case 8:{const h=INJ.filter((_,i)=>f['h'+i]).length;return `Օգնիր տուժածներին՝ ${h}/6`} case 9:return 'Ազատ քայլիր 2-րդ հարկում և զննիր սարքերը';
   }return '';
 }
 function objective(){
@@ -182,8 +182,21 @@ function objective(){
   case 5:return !f.g1?'Խոսիր պահակ Հրաչյայի հետ':!f.g2?'Արյան նմուշը տար լաբորատորիա':!f.g3?'Ախտորոշիր Հրաչյային':!f.ask?'Պահարանի կոդը գիտի սանիտար Արամը (միջանցքում)':!f.phone?'Արամի հեռախոսը միջանցքի ծաղկամաններից մեկում է':!f.code?'Վերադարձրու հեռախոսը Արամին':!f.med?'Վերցրու հակաբիոտիկը դեղատան պահարանից':'Տուր հակաբիոտիկը Հրաչյային';
   case 6:return !f.pill?'Խոսիր Հրաչյայի հետ':!f.res?'Հաբերը ստուգիր լաբորատորիայում':'Պատմիր Անահիտին';
   case 7:return !f.log?'Գտիր դեղերի մատյանը դեղատան դարակներում':'Համեմատիր ստորագրությունները արխիվում';
-  case 8:{const h=INJ.filter((_,i)=>f['h'+i]).length;return `Օգնիր տուժածներին՝ ${h}/6`}
+  case 8:{const h=INJ.filter((_,i)=>f['h'+i]).length;return `Օգնիր տուժածներին՝ ${h}/6`} case 9:return 'Ռենտգեն, ՈՒՁՀ, մանկական բաժանմունք․ զննիր ամեն ինչ';
   }return '';
+}
+// ---------- the second floor (preview: walk around, look at the machines) ----------
+const F2_LOOK={xray:'Ռենտգենի ապարատ։ Վահանակին գրված է՝ «Մի՛ մոտեցեք նկարահանման ժամանակ»։',ct:'Համակարգչային տոմոգրաֆ։ Մատյանում գիշերային միացումներ կան՝ առանց հիվանդի անվան…',
+  mri:'ՄՌՏ ապարատ՝ ծածկված թաղանթով։ «Վերանորոգվում է»։ Իսկ ինչու՞ է կողքի վարդակը տաք…',lightbox:'Լուսային վահանակ։ Այստեղ կարդում են ռենտգենյան նկարները։',
+  incub:'Կուվեզ։ Ջերմաստիճանը՝ 36,8 °C։ Նորածինը քնած է։',crib:'Մանկական մահճակալ։ Բարձին նկարված են արջուկներ։',scale:'Մանկական կշեռք։ Վերջին կշռումը՝ 12,4 կգ։',
+  toys:'Խաղալիքների դարակ։ Մի քանի տառով խորանարդ պակասում է…',rug:'Գունավոր գորգ։ Վրան թափված են մատիտներ։',screens:'Տեսախցիկների էկրանները։ Ուրբաթվա 23:00-ի գրառումը բացակայում է…',
+  conf:'Կոնֆերանս սեղան։ Վրան մնացել է օրակարգը՝ «Դեղերի մատակարարում»։',redlamp:'Կարմիր լամպ։ Մութ սենյակում ժապավեններ են մշակում։',server:'Սերվերի դարակ։ Լույսերը թարթում են։',
+  panel:'Էլեկտրավահանակ։ Մի անջատիչ կպչուն ժապավենով է ամրացված՝ «ՉԱՆՋԱՏԵԼ»։',waste:'Թափոնների տարաներ։ Վրան գրված է՝ «Վտանգավոր թափոն»։ Բայց ինչու՞ են այսքան ծանր…',
+  gown:'Պաշտպանիչ հագուստ և կապարե գոգնոց։',safe:'Սեյֆ։ Կողպված է։',medcab:'Դեղերի պահարան։ Ամպուլաներ, ներարկիչներ։',vitals:'Կենսական ցուցանիշների մոնիտոր։'};
+function floor2Ents(E,st){
+  furn(S).forEach(o=>{const t=F2_LOOK[o.k];if(t)st('f2'+o.id,o.id,0,KINDS[o.k],'Զննել',()=>note(KINDS[o.k],t))});
+  AMB.forEach(a=>E.push({id:a.id,x:a.x,y:a.y,ty:'npc',look:a.look,name:a.name,verb:'Խոսել',mark:false,act:()=>note(a.name,'«'+a.line+'»')}));
+  staff.ents().forEach(s=>E.push({...s,ty:'npc',verb:'Խոսել',mark:false,act:()=>note(s.name,'«'+s.line+'»')}));
 }
 function ents(){
   const f=S.f,l=S.lvl,E=[];
@@ -192,6 +205,7 @@ function ents(){
   // st(id, x, y, …) or st(id, 'furnitureId', 0, …): the second form stands in front of that furniture
   const st=(id,x,y,name,verb,act,mark)=>{let hx,hy;if(typeof x==='string'){const a=front(S,x);if(!a)return;({x,y,hx,hy}=a)}E.push({id,x,y,hx,hy,ty:'st',name,verb,act,mark:!!mark})};
   const done=S.done;
+  if(FLOOR_NO===2){floor2Ents(E,st);E.forEach(e=>{if(e.ty==='npc'&&e.name)PEOPLE.add(e.name)});return E}
   // Anahit always present
   const anaMark=(l===2&&TRI.every((_,i)=>f['p'+i])&&!f.card)||(l===6&&f.res&&!f.rep);
   npc('anahit',...pin('anahit'),NPC.nurse,'Անահիտ','Խոսել',()=>{
@@ -395,7 +409,7 @@ function tapWorld(wx,wy,eid){
 function lampFor(di){const c=seat(S,'doc'+di+'_chair');if(!c)return null;let best=null,bd=1e9;for(const [x,y] of doorTiles('9')){const d=Math.hypot(x+.5-c.x,y+.5-c.y);if(d<bd){bd=d;best=[x,y]}}return best}
 function spawn(){const ids=Object.keys(P).sort(),i=Math.max(0,ids.indexOf(myId));const [sx,sy]=pin('spawn');me.x=sx+(i%4)*.8;me.y=sy+Math.floor(i/4)*.8;me.dir=1}
 function hud(){
-  $('lvlT').textContent=`Մակարդակ ${S.lvl}/8 · ${LV[S.lvl].t}`;$('objT').textContent=S.done?'Մակարդակն անցած է':goal();
+  $('lvlT').textContent=S.lvl>8?`Գլուխ 2 · ${LV[S.lvl].t}`:`Մակարդակ ${S.lvl}/8 · ${LV[S.lvl].t}`;$('objT').textContent=S.done?'Մակարդակն անցած է':goal();
   const I=$('slots'),my=mine(),sig=my.map(i=>i.k).join()+'|';
   if(I.dataset.sig!==sig){I.dataset.sig=sig;I.innerHTML='';
     for(let s=0;s<CAP;s++){const it=my[s],b=document.createElement('button');
@@ -433,8 +447,9 @@ function itemMenu(k){
 }
 function btn(par,t,pri,fn){const b=document.createElement('button');b.textContent=t;if(pri)b.className='pri';b.onclick=fn;par.appendChild(b)}
 setInterval(()=>{if(!inGame||mode==='client'||S.t==null||S.done||S.fail)return;S.t--;if(S.t<=0){S.t=0;S.fail=true}if(mode==='host')net.bcast({k:'state',S});afterState()},1000);
-function enterGame(){inGame=true;menuBg(false);chatPlace(mode==='solo'?'off':'game');R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
+function enterGame(){inGame=true;$('admin').hidden=true;menuBg(false);chatPlace(mode==='solo'?'off':'game');R.snap();$('zoom').hidden=false;['home','lobby'].forEach(i=>$(i).hidden=true);$('hud').hidden=false;$('bag').hidden=false;$('hint').hidden=false;lastRun=null;P[myId]=me;afterState();setTimeout(()=>$('hint').hidden=true,7000)}
 function goHome(){
+  if(FLOOR_NO===2){location.href='index.html#home';return}
   inGame=false;stopVoice();$('actB').hidden=true;$('actB').dataset.l='';hideCap();closeD();$('end').hidden=true;$('hud').hidden=true;$('zoom').hidden=true;$('bag').hidden=true;bagSel=null;$('bagMenu').hidden=true;$('hint').hidden=true;
   if(net){try{net.close()}catch(e){}net=null}mode='solo';myId='me';P={};started=false;
   $('lobby').hidden=true;$('home').hidden=false;menuBg(true);renderLvls();chatPlace('off');
@@ -486,6 +501,23 @@ function loop(now){
 requestAnimationFrame(loop);
 setInterval(()=>{if(!net||(mode==='client'&&!inGame))return;const p={c:me.c,x:+me.x.toFixed(2),y:+me.y.toFixed(2),dir:me.dir,mv:me.mv,sit:!!me.seat};
   if(mode==='client')net.send({k:'me',p});else{const out={};Object.entries(P).forEach(([id,q])=>out[id]={c:q.c,x:q===me?p.x:q.tx??q.x,y:q===me?p.y:q.ty??q.y,dir:q.dir,mv:q.mv,sit:q===me?p.sit:q.sit});net.bcast({k:'pl',P:out})}},100);
+
+// ---------- admin: jump to any level or part ----------
+// A light lock so players don't wander in by chance (the code is in the source, so it is not security).
+const ADMIN_CODE='admin5';
+const isAdmin=()=>{try{return localStorage.getItem('k5_admin')==='1'}catch(e){return false}};
+function openAdmin(){
+  if(!isAdmin()){const c=prompt('Ադմինի կոդը');if(c==null)return;if(c.trim()!==ADMIN_CODE)return alert('Սխալ կոդ է');try{localStorage.setItem('k5_admin','1')}catch(e){}}
+  const A=$('admL1');A.innerHTML='';
+  for(let i=1;i<=8;i++){const b=document.createElement('button');b.textContent=i+'. '+LV[i].t;b.onclick=()=>{$('admin').hidden=true;soloL=i;mode='solo';myId='me';P={};S=fresh(i);enterGame()};A.appendChild(b)}
+  $('home').hidden=true;$('intro').hidden=true;$('admin').hidden=false;
+}
+$('adminB').onclick=openAdmin;
+$('adminBack').onclick=()=>{$('admin').hidden=true;$('home').hidden=false};
+$('adminLock').onclick=()=>{try{localStorage.removeItem('k5_admin')}catch(e){}$('admin').hidden=true;$('home').hidden=false};
+$('admF2').onclick=()=>{location.href='index.html?floor=2'};
+$('admUnlock').onclick=()=>{unl=8;try{localStorage.setItem('k5_unl','8')}catch(e){}renderLvls();alert('Բոլոր 8 մակարդակները բաց են։')};
+$('admReset').onclick=()=>{if(!confirm('Զրոյացնե՞լ առաջընթացը (միայն այս բրաուզերում)։'))return;unl=1;soloL=1;try{localStorage.setItem('k5_unl','1')}catch(e){}renderLvls()};
 
 // ---------- chat (online rooms) ----------
 // Messages go to the host, which numbers nothing and simply passes each one on to everybody.
@@ -577,7 +609,9 @@ $('soloB').onclick=()=>{mode='solo';myId='me';P={};S=fresh(soloL);enterGame()};
 if(/claude/.test(location.hostname)&&!useBC)$('netNote').textContent='Օնլայն խաղը կաշխատի, երբ խաղը տեղադրես GitHub Pages-ում։ Այստեղ կարող ես խաղալ միայնակ։';
 window.K5={staff,ambu,CASES,DOCS,mine,tapWorld,get S(){return S},me,P,ents,patch,act,get near(){return nearE},get mode(){return mode},get dlg(){return dlgOpen}};
 // ---------- boot: load optional 3D character models ----------
-Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true;$('introGo').disabled=false});
+Promise.all([loadVoice(),loadModels((d,n)=>{$('loading').textContent=`Բեռնվում է… ${d}/${n}`},[CH[me.c].id]),loadFurniture()]).finally(()=>{$('loading').hidden=true;$('introGo').disabled=false;
+  if(FLOOR_NO===2){$('intro').hidden=true;mode='solo';myId='me';P={};S=fresh(9);enterGame()}            // the admin's floor-2 preview starts straight away
+  else if(location.hash==='#home'){$('intro').hidden=true;$('home').hidden=false;history.replaceState(null,'',location.pathname)}});
 // intro page over the gameplay footage; the footage plays behind the menus and stops in the game
 const bgv=$('bgv');
 function menuBg(on){$('bg').hidden=!on;if(on){const p=bgv.play();p&&p.catch(()=>{})}else bgv.pause()}

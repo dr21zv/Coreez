@@ -37,6 +37,21 @@
   </div>
   <div class="endc" id="end" hidden><div class="box"><h2 id="eT"></h2><p id="eP"></p><div class="row" id="eB"></div></div></div>
 
+  <!-- admin: jump to any level or part without playing through -->
+  <div class="screen" id="admin" hidden>
+    <div class="wrap">
+      <div class="homebar"><button class="back" id="adminBack">‹ Հետ</button><button class="back" id="adminLock">🔒 Փակել ադմինը</button></div>
+      <h1>Ադմին</h1>
+      <p class="sub">Բացիր ցանկացած մակարդակ կամ մաս՝ առանց սկզբից անցնելու։</p>
+      <section class="adm"><h3>Գլուխ 1 · Ընդունարան</h3><div class="admlv" id="admL1"></div></section>
+      <section class="adm"><h3>Գլուխ 2 · Կապարե պատերի հետևում</h3><div class="row"><button class="pri" id="admF2">▶ 2-րդ հարկ (նախադիտում)</button></div><p class="small">Ազատ քայլք 2-րդ հարկում։ Մակարդակները դեռ պատրաստվում են։</p></section>
+      <section class="adm off"><h3>Գլուխ 3 · Օտար արյուն</h3><p class="small">Շուտով</p></section>
+      <section class="adm off"><h3>Գլուխ 4 · Փակ բլոկ</h3><p class="small">Շուտով</p></section>
+      <section class="adm off"><h3>Գլուխ 5 · Վերակենդանացում</h3><p class="small">Շուտով</p></section>
+      <section class="adm"><h3>Գործիքներ</h3><div class="row"><button id="admUnlock">Բացել բոլոր մակարդակները</button><button id="admReset">Զրոյացնել առաջընթացը</button><a class="btnlink" href="editor.html">Հատակագծի խմբագիր</a><a class="btnlink" href="voice/check.html?from=001&amp;to=180">Ձայների ստուգում</a></div></section>
+    </div>
+  </div>
+
   <!-- gameplay footage behind the intro, the character choice and the lobby -->
   <div id="bg" aria-hidden="true"><video id="bgv" muted loop playsinline preload="auto" poster="assets/intro/gameplay.jpg"><source src="assets/intro/gameplay.webm" type="video/webm"><source src="assets/intro/gameplay.mp4" type="video/mp4"></video></div>
 
@@ -67,7 +82,7 @@
 
   <div class="screen" id="home" hidden>
     <div class="wrap">
-      <button class="back" id="aboutB">‹ Խաղի մասին</button>
+      <div class="homebar"><button class="back" id="aboutB">‹ Խաղի մասին</button><button class="back" id="adminB">⚙ Ադմին</button></div>
       <h1>Մասնաշենք 5-րդ</h1>
       <p class="sub">Անհետացած պրոֆեսորը · Գլուխ 1 · 8 մակարդակ</p>
       <h2>Ընտրիր քո կերպարը</h2>

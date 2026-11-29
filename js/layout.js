@@ -151,8 +151,15 @@ export function checkLayout(L) {
 
 // Make a layout current. Missing story pieces are restored; a plan without the story doors
 // falls back to the default hospital (the levels could not be played otherwise).
+export let FLOOR_NO = 1;          // 1: the first part's hospital; 2: the second floor (part2.json)
 export function applyLayout(L) {
   let use = DEFAULT_LAYOUT;
+  if (L && L.plan === 'part2') {   // a new floor: no story checks; players start at the first lift
+    const pins = {...(L.pins || {})};
+    if (!pins.spawn) { const f = L.map.findIndex(r => r.includes('f')); pins.spawn = f >= 0 ? [L.map[f].indexOf('f') + 1.4, f + .7] : [1.5, 1.7]; }
+    MAP = L.map; MH = MAP.length; MW = MAP[0].length; LABELS = L.labels || []; FURN = L.furn || []; PINS = pins; FLOOR_NO = 2;
+    return;
+  }
   if (L) {
     const c = checkLayout(L);
     if (c.doorsOk) use = c.fixed;
@@ -164,6 +171,11 @@ export function applyLayout(L) {
 // Load the layout for the game: ?layout=local (editor preview) > layout/hospital.json > default
 export async function loadLayout() {
   let L = null;
+  // ?floor=2: the second floor (layout/part2.json), opened from the admin panel
+  if (new URLSearchParams(location.search).get('floor') === '2') {
+    try { const r = await fetch('layout/part2.json', {cache: 'no-cache'}); if (r.ok) L = await r.json(); } catch (e) { /* no file */ }
+    if (L) { L.plan = 'part2'; return applyLayout(L); }
+  }
   try {
     if (new URLSearchParams(location.search).get('layout') === 'local') L = JSON.parse(localStorage.getItem('k5_layout') || 'null');
   } catch (e) { /* no storage */ }

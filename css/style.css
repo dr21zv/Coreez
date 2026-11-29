@@ -263,3 +263,15 @@ button.big:not(:disabled):active{transform:translateY(2px);box-shadow:0 2px 0 #0
 #chat.game.open .msg{background:#3a2c21;box-shadow:none}
 @keyframes chatIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @media(max-width:600px){#chat.game{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 140px)}#chat.game.open{left:8px;right:8px;width:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}}
+
+/* ---- admin ---- */
+.homebar{display:flex;justify-content:space-between;gap:8px}
+#admin{background:transparent;z-index:2}
+#admin::before{content:"";position:fixed;inset:0;background:#1d150fe6;z-index:-1}
+.adm{background:#2b1f17d9;border:1px solid #e8a93c55;border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.adm h3{color:var(--amb)}
+.adm.off{opacity:.5}
+.adm .row{display:flex;gap:8px;flex-wrap:wrap}
+.btnlink{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--esp);background:#fff8ec;color:var(--esp);font:600 15px "Noto Sans Armenian",sans-serif;text-decoration:none}
+.admlv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.admlv button{text-align:left}
+#admF2{background:var(--amb);color:var(--esp);border-color:var(--amb)}

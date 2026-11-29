@@ -78,7 +78,7 @@ export function createRenderer(canvas) {
       c.fillRect(x * FP, y * FP, FP, FP);
       c.strokeStyle = '#00000010'; c.strokeRect(x * FP + .5, y * FP + .5, FP - 1, FP - 1);
     }
-    LABELS.forEach(([t, x, y, size, align]) => {
+    LABELS.filter(([t]) => !/^[★🔒▶]/u.test(t)).forEach(([t, x, y, size, align]) => {   // ★ 🔒 ▶ are the editor's notes
       if (align === 'c') {       // floor sign: a painted plate with the name, centred on (x, y)
         const fs = Math.round(FP * .36 * (size || 1));
         c.font = `800 ${fs}px "Noto Serif Armenian",serif`;
