@@ -374,9 +374,11 @@ const pts=new Map();let pinch=null;
 cv.addEventListener('wheel',e=>{if(!inGame)return;e.preventDefault();R.zoom(e.deltaY>0?1.1:1/1.1)},{passive:false});
 cv.addEventListener('pointerdown',e=>{if(dlgOpen&&dlgNext){next();return}pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&inGame){const [a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);press=null;joy=null;joyE.hidden=true;return}if(!inGame||dlgOpen||!$('end').hidden)return;if(bagSel)closeBag();press={id:e.pointerId,x0:e.clientX,y0:e.clientY,t:performance.now()};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d>0){R.zoom(pinch/d);pinch=d}return}if(!press||e.pointerId!==press.id)return;let dx=e.clientX-press.x0,dy=e.clientY-press.y0;
+  // third-person view: dragging with the mouse (or a finger on the right half of the screen) looks around
+  if(R.third&&(e.pointerType==='mouse'||press.x0>innerWidth/2)){if(press.look||Math.hypot(dx,dy)>4){press.look=true;R.look(e.clientX-(press.lx??press.x0),e.clientY-(press.ly??press.y0));press.lx=e.clientX;press.ly=e.clientY}return}
   if(!joy&&Math.hypot(dx,dy)>14){joy={dx:0,dy:0};me.path=null;me.goal=null;joyE.hidden=false;joyE.style.left=press.x0+'px';joyE.style.top=press.y0+'px';$('hint').hidden=true}
   if(joy){const l=Math.hypot(dx,dy),m=50;if(l>m){dx*=m/l;dy*=m/l}joy.dx=dx/m;joy.dy=dy/m;joyE.firstChild.style.transform=`translate(${dx}px,${dy}px)`}});
-const endP=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(press&&!joy&&e.type==='pointerup'&&performance.now()-press.t<700){const h=R.pick(e.clientX,e.clientY);tapWorld(h.wx,h.wy,h.eid)}press=null;joy=null;joyE.hidden=true};
+const endP=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(press&&!joy&&!press.look&&e.type==='pointerup'&&performance.now()-press.t<700){const h=R.pick(e.clientX,e.clientY);tapWorld(h.wx,h.wy,h.eid)}press=null;joy=null;joyE.hidden=true};
 cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
 let nearE=null;
 function act(){if(nearE&&!dlgOpen&&!S.done&&!S.fail)nearE.act()}

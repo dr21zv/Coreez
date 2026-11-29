@@ -172,7 +172,7 @@ export function createRenderer(canvas) {
   }
 
   if (THIRD) {             // a ceiling: it takes no part in shadows, so the sun still lights the rooms
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(MW, MH), new THREE.MeshStandardMaterial({color: '#efe9df', roughness: 1, side: THREE.DoubleSide}));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(MW, MH), new THREE.MeshStandardMaterial({color: '#efe9df', emissive: '#8a8276', roughness: 1, side: THREE.DoubleSide})   /* lit from below it would be dark: a little glow */);
     ceil.rotation.x = Math.PI / 2; ceil.position.set(MW / 2, WH, MH / 2); scene.add(ceil);
   }
   // ---------- doors ----------
@@ -743,7 +743,7 @@ export function createRenderer(canvas) {
   }
 
   // ---------- third-person camera (second floor trial) ----------
-  let yaw = 0, dist3 = 2.4, lastMe = null, yawSet = false, selfHidden = false;
+  let yaw = 0, pitch = .32, dist3 = 2.4, lastMe = null, yawSet = false, selfHidden = false, lookT = -1e9;
   if (THIRD) { camera.fov = 66; camera.updateProjectionMatrix(); }
   const freeRun = (x, z, a) => { let d = 0; while (d < 12 && !solidCam(x + Math.sin(a) * d, z - Math.cos(a) * d)) d += .25; return d; };
   const camPos = new THREE.Vector3();
@@ -753,7 +753,7 @@ export function createRenderer(canvas) {
     // at the start, look down the longest open way (a corridor rather than a wall)
     if (!yawSet || firstFrame) { let best = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = freeRun(me.x, me.y, a); if (r > best) { best = r; yaw = a; } } yawSet = true; }
     // walking to a tapped spot: the view turns to face the way the player goes
-    if (v.autoYaw && lastMe) {
+    if (v.autoYaw && lastMe && performance.now() - lookT > 1500) {   // (not right after the player looked around)
       const dx = me.x - lastMe[0], dz = me.y - lastMe[1];
       if (Math.hypot(dx, dz) > .003) { const want = Math.atan2(dx, -dz), d = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += d * Math.min(1, dt * 3.5); }
     }
@@ -767,7 +767,9 @@ export function createRenderer(canvas) {
     if (firstFrame) camPos.copy(want); else camPos.lerp(want, Math.min(1, dt * 10));
     firstFrame = false;
     camera.position.copy(camPos);
-    camera.lookAt(me.x + fx * 2.2, .55, me.y + fz * 2.2);
+    // pitch: how far down the camera looks (dragging up/down changes it)
+    const ah = Math.cos(pitch) * 2.2, ay = WH - .25 - Math.sin(pitch) * 2.2;
+    camera.lookAt(camPos.x + fx * (d + ah), ay, camPos.z + fz * (d + ah));
     selfHidden = Math.hypot(camPos.x - me.x, camPos.z - me.y) < .9;               // too close in a tight spot: see past yourself
   }
 
@@ -788,6 +790,7 @@ export function createRenderer(canvas) {
     frame, pick, resize,
     zoom(f) { if (THIRD) { dist3 = Math.max(1.2, Math.min(5, dist3 * f)); return; } distUser = Math.max(3.5, Math.min(16, (distUser ?? dist ?? baseDist()) * f)); },
     third: THIRD, get yaw() { return yaw; }, turn(a) { yaw += a; },
+    look(dx, dy) { yaw += dx * .006; pitch = Math.max(-.35, Math.min(1.25, pitch + dy * .004)); lookT = performance.now(); },
     snap() { firstFrame = true; },
   };
 }
