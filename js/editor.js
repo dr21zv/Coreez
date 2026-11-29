@@ -9,7 +9,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const DRAFT = {part1: 'k5_layout_draft', part2: 'k5_layout_draft_part2'};
 // default size of new pieces (tiles); everything else is 1x1
 const SIZE = {desk: [2, 1], cdesk: [2, 1], counter: [3, 1], chairs: [2, 1], bench: [2, 1], sofa: [3, 1], bed: [2, 1], ana: [2, 1], shelfL: [2, 1], kitchen: [2, 1],
-  lockers: [2, 1], table: [2, 1], crates: [2, 1], stshelf: [3, 1], couch: [1, 2]};
+  lockers: [2, 1], table: [2, 1], crates: [2, 1], stshelf: [3, 1], couch: [1, 2],
+  xray: [2, 2], ct: [3, 2], mri: [3, 2], lightbox: [2, 1], crib: [2, 1], toys: [2, 1], rug: [2, 2], screens: [3, 1], conf: [4, 2], server: [1, 1], waste: [2, 1]};
 const PIN_COL = {spawn: '#4fd27a', anahit: '#ffffff', aram: '#4f8a6e', guard: '#2f3e5c'};
 const pinColor = id => PIN_COL[id] || (id.startsWith('tri') ? '#e86f5f' : id.startsWith('inj') ? '#d8322e' : '#e8a93c');
 const pinShort = id => ({spawn: '▶', anahit: 'Ան', aram: 'Ար', guard: 'Պհ'})[id] || (id.startsWith('tri') ? 'Տ' + (+id.slice(3) + 1) : id.startsWith('inj') ? 'Վ' + (+id.slice(3) + 1) : '•');
@@ -88,7 +89,7 @@ function validate() {
     const f = $('fixB'); if (f) f.onclick = () => { snapshot(); const fx = checkLayout(L).fixed; L.furn = fx.furn; L.pins = fx.pins; toast('Կահույքն ու նշիչները վերադարձվեցին։ Դռները նկարիր «Դուռ» գործիքով։'); changed(); };
   }
   $('wI').value = W(); $('hI').value = H();
-  $('resetB').textContent = story() ? 'Սկզբնականը' : 'Դատարկ էջ';
+  $('resetB').textContent = 'Սկզբնականը'; $('blankB').hidden = story();
   $('playB').hidden = !story();
 }
 
@@ -240,6 +241,11 @@ function blank(w = 30, h = 22) {
 }
 
 // ---------- plans ----------
+// the plan as it is in the repository (layout/hospital.json or layout/part2.json)
+async function repoPlan(p) {
+  try { const r = await fetch(p === 'part2' ? 'layout/part2.json' : 'layout/hospital.json', {cache: 'no-cache'}); if (r.ok) return await r.json(); } catch (e) { /* none */ }
+  return p === 'part2' ? blank() : clone(DEFAULT_LAYOUT);
+}
 function loadPlan(p, data) {
   saveDraft();
   plan = p; $('planS').value = p; undo.length = 0; redo.length = 0; clearSel();
@@ -253,10 +259,8 @@ function loadPlan(p, data) {
 }
 $('planS').onchange = async e => {
   const p = e.target.value;
-  if (p === 'part1' && !localStorage.getItem(DRAFT.part1)) {
-    let d = null; try { const r = await fetch('layout/hospital.json', {cache: 'no-cache'}); if (r.ok) d = await r.json(); } catch (err) { /* none */ }
-    loadPlan(p, d || clone(DEFAULT_LAYOUT));
-  } else loadPlan(p);
+  let has = false; try { has = !!localStorage.getItem(DRAFT[p]); } catch (err) { /* none */ }
+  if (!has) { saveDraft(); loadPlan(p, await repoPlan(p)); } else loadPlan(p);
   toast(p === 'part2' ? 'Մաս 2՝ նոր հատակագիծ։ Առաջին մասին չի դիպչում։' : 'Գլուխ 1՝ խաղի հիվանդանոցը։');
 };
 
@@ -521,15 +525,19 @@ $('fileI').onchange = async e => {
   } catch (err) { toast('Այս ֆայլը հատակագիծ չէ։'); }
   e.target.value = '';
 };
-$('resetB').onclick = () => {
+$('resetB').onclick = async () => {
   if (story()) {
     if (!confirm('Վերադառնա՞լ սկզբնական հիվանդանոցին։ Քո փոփոխությունները կկորչեն (եթե չես պահպանել ֆայլը)։')) return;
     snapshot(); L = clone(DEFAULT_LAYOUT);
   } else {
-    if (!confirm(`Սկսե՞լ դատարկ էջից (${W()}×${H()})։ Մաս 2-ի ներկայիս հատակագիծը կջնջվի (Հետ կոճակով կարելի է վերադարձնել)։`)) return;
-    snapshot(); L = blank(W(), H());
+    if (!confirm('Բեռնե՞լ մաս 2-ի սկզբնական հատակագիծը (layout/part2.json)։ Քո փոփոխությունները կփոխարինվեն (Հետ կոճակով կարելի է վերադարձնել)։')) return;
+    const d = await repoPlan('part2'); snapshot(); L = {v: 1, labels: [], furn: [], pins: {}, ...d, plan: 'part2'};
   }
   clearSel(); changed(); fit();
+};
+$('blankB').onclick = () => {
+  if (!confirm(`Սկսե՞լ դատարկ էջից (${W()}×${H()})։ Ներկայիս հատակագիծը կջնջվի (Հետ կոճակով կարելի է վերադարձնել)։`)) return;
+  snapshot(); L = blank(W(), H()); if (story()) { delete L.plan; } clearSel(); changed(); fit();
 };
 $('playB').onclick = () => {
   try { localStorage.setItem('k5_layout', JSON.stringify(L)); } catch (e) { return toast('Բրաուզերը թույլ չի տալիս պահել, փորձիր այլ բրաուզերով։'); }
@@ -542,7 +550,7 @@ $('playB').onclick = () => {
   try { p = localStorage.getItem('k5_editor_plan') === 'part2' ? 'part2' : 'part1'; } catch (e) { /* none */ }
   try { start = JSON.parse(localStorage.getItem(DRAFT[p]) || 'null'); } catch (e) { /* none */ }
   if (!start && p === 'part1') try { const r = await fetch('layout/hospital.json', {cache: 'no-cache'}); if (r.ok) start = await r.json(); } catch (e) { /* none */ }
-  if (!start && p === 'part2') start = blank();
+  if (!start && p === 'part2') start = await repoPlan('part2');
   plan = p; $('planS').value = p;
   if (start && Array.isArray(start.map)) L = {v: 1, labels: [], furn: [], pins: {}, ...start};
   setTool('select'); resize(); fit(); changed(false);
